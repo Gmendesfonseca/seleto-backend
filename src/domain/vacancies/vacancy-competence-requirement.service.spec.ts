@@ -16,7 +16,7 @@ describe('VacancyCompetenceRequirementService', () => {
     weight: 60,
   };
 
-  let vacancies: { findOne: jest.Mock };
+  let vacancies: { findCompanyId: jest.Mock };
   let requirements: {
     findByVacancy: jest.Mock;
     findMissingCompetenceIds: jest.Mock;
@@ -26,7 +26,7 @@ describe('VacancyCompetenceRequirementService', () => {
   let service: VacancyCompetenceRequirementService;
 
   beforeEach(() => {
-    vacancies = { findOne: jest.fn().mockResolvedValue({ id: vacancyId, company_id: companyId }) };
+    vacancies = { findCompanyId: jest.fn().mockResolvedValue(companyId) };
     requirements = {
       findByVacancy: jest.fn().mockResolvedValue([storedRow]),
       findMissingCompetenceIds: jest.fn().mockResolvedValue([]),
@@ -80,7 +80,7 @@ describe('VacancyCompetenceRequirementService', () => {
   });
 
   it('answers 404 when the vacancy does not exist', async () => {
-    vacancies.findOne.mockResolvedValue(null);
+    vacancies.findCompanyId.mockResolvedValue(null);
     await expect(service.list(vacancyId, companyId)).rejects.toBeInstanceOf(NotFoundException);
   });
 

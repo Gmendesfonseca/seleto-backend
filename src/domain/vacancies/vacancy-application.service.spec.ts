@@ -7,12 +7,12 @@ describe('VacancyApplicationService', () => {
   const vacancyId = 'v-1';
   const companyId = 'company-1';
   const page = { data: [], meta: { currentPage: 1, lastPage: 1, perPage: 0, total: 0 } };
-  let vacancies: { findOne: jest.Mock };
+  let vacancies: { findCompanyId: jest.Mock };
   let applications: { findAll: jest.Mock; count: jest.Mock };
   let service: VacancyApplicationService;
 
   beforeEach(() => {
-    vacancies = { findOne: jest.fn() };
+    vacancies = { findCompanyId: jest.fn() };
     applications = { findAll: jest.fn().mockResolvedValue(page), count: jest.fn() };
     service = new VacancyApplicationService(
       vacancies as unknown as VacancyRepository,
@@ -21,14 +21,14 @@ describe('VacancyApplicationService', () => {
   });
 
   it('lists the applications of a vacancy owned by the company', async () => {
-    vacancies.findOne.mockResolvedValue({ id: vacancyId, company_id: companyId });
+    vacancies.findCompanyId.mockResolvedValue(companyId);
 
     await expect(service.list(vacancyId, companyId)).resolves.toBe(page);
     expect(applications.findAll).toHaveBeenCalledWith({ vacancyId });
   });
 
   it('counts the applications for the stats', async () => {
-    vacancies.findOne.mockResolvedValue({ id: vacancyId, company_id: companyId });
+    vacancies.findCompanyId.mockResolvedValue(companyId);
     applications.count.mockResolvedValue(7);
 
     await expect(service.stats(vacancyId, companyId)).resolves.toEqual({ totalApplications: 7 });
@@ -36,11 +36,11 @@ describe('VacancyApplicationService', () => {
   });
 
   it.each([
-    ['another company', { id: vacancyId, company_id: 'company-2' }, companyId],
+    ['another company', 'company-2', companyId],
     ['a missing vacancy', null, companyId],
-    ['a token without company', { id: vacancyId, company_id: companyId }, null],
+    ['a token without company', companyId, null],
   ])('answers 404 for %s without reading applications', async (_case, vacancy, company) => {
-    vacancies.findOne.mockResolvedValue(vacancy);
+    vacancies.findCompanyId.mockResolvedValue(vacancy);
 
     await expect(service.list(vacancyId, company)).rejects.toThrow(NotFoundException);
     await expect(service.stats(vacancyId, company)).rejects.toThrow(NotFoundException);

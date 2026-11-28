@@ -106,6 +106,11 @@ export class VacancySequelizeRepository implements VacancyRepository {
     });
   }
 
+  async findCompanyId(id: string): Promise<string | null> {
+    const vacancy = await this.model.findByPk(id, { attributes: ['id', 'company_id'] });
+    return vacancy?.company_id ?? null;
+  }
+
   async findOne(id: string): Promise<Vacancy | null> {
     this.logger.debug('VacancySequelizeRepository.findOne: Called');
     return this.model.findOne({

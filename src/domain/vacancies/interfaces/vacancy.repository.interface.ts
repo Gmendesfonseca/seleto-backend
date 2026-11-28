@@ -8,6 +8,7 @@ export abstract class VacancyRepository {
   ): Promise<Vacancy>;
   abstract findAll(filters?: VacancyFilters): Promise<Vacancy[]>;
   abstract findOne(id: string): Promise<Vacancy | null>;
+  abstract findCompanyId(id: string): Promise<string | null>;
   abstract update(id: string, dto: UpdateVacancyDto): Promise<Vacancy>;
   abstract delete(id: string): Promise<void>;
   abstract findByCompany(companyId: string): Promise<Vacancy[]>;
