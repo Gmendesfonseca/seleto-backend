@@ -11,12 +11,15 @@ import {
   HttpCode,
   HttpStatus,
   ValidationPipe,
+  Req,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApplicationServiceInterface } from './interfaces/application.service.interface';
 import { ApplicationFilters } from './interfaces/application.interface';
 import { CreateApplicationDto } from './dto/create.dto';
 import { UpdateApplicationDto } from './dto/update.dto';
 import { ApplicationQueryDto } from './dto/query.dto';
+import { Request } from 'express';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
 
 @Controller('applications')
@@ -51,8 +54,13 @@ export class ApplicationController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Authorized()
-  public async store(@Body(ValidationPipe) dto: CreateApplicationDto) {
+  public async store(@Body(ValidationPipe) dto: CreateApplicationDto, @Req() req: Request) {
     this.logger.debug('Store: called', dto);
+    if (req.auth?.type !== 'PERSON' || req.auth.profileId !== dto.applicantId) {
+      throw new ForbiddenException(
+        'An application can only be created by the applicant themselves',
+      );
+    }
     return this.service.create(dto);
   }
 
