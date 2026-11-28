@@ -13,6 +13,7 @@ describe('CompanyAccountGuard', () => {
 
   it.each([
     ['a person account', { type: 'PERSON', profileId: 'p-1', companyId: null }],
+    ['a person token that carries a company id', { type: 'PERSON', companyId: 'c-1' }],
     ['a company token without a company', { type: 'COMPANY', companyId: null }],
     ['no verified token', undefined],
   ])('answers 403 for %s', (_name, auth) => {
