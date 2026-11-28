@@ -12,6 +12,7 @@ import {
 } from '../competences/vacancy-competence-requirement.model';
 import { PersonExperience } from '../persons/person-experience.model';
 import { PersonFormation } from '../persons/person-formation.model';
+import { Application } from '../applications/application.model';
 import { DateTime } from 'luxon';
 
 @Injectable()
@@ -49,7 +50,19 @@ export class MatchingService implements MatchingServiceInterface {
     private readonly personModel: typeof Person,
     @InjectModel(Vacancy)
     private readonly vacancyModel: typeof Vacancy,
+    @InjectModel(Application)
+    private readonly applicationModel: typeof Application,
   ) {}
+
+  async recalculateForVacancy(vacancyId: string): Promise<void> {
+    const applications = await this.applicationModel.findAll({
+      where: { vacancyId },
+      attributes: ['applicantId'],
+    });
+    for (const application of applications) {
+      await this.calculateMatch(application.applicantId, vacancyId);
+    }
+  }
 
   async calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch> {
     this.logger.debug('MatchingService.calculateMatch: Called');

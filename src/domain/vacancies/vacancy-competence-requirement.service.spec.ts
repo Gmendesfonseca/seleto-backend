@@ -22,6 +22,7 @@ describe('VacancyCompetenceRequirementService', () => {
     findMissingCompetenceIds: jest.Mock;
     replaceForVacancy: jest.Mock;
   };
+  let matching: { recalculateForVacancy: jest.Mock };
   let service: VacancyCompetenceRequirementService;
 
   beforeEach(() => {
@@ -31,7 +32,12 @@ describe('VacancyCompetenceRequirementService', () => {
       findMissingCompetenceIds: jest.fn().mockResolvedValue([]),
       replaceForVacancy: jest.fn().mockResolvedValue([storedRow]),
     };
-    service = new VacancyCompetenceRequirementService(vacancies as never, requirements as never);
+    matching = { recalculateForVacancy: jest.fn().mockResolvedValue(undefined) };
+    service = new VacancyCompetenceRequirementService(
+      vacancies as never,
+      requirements as never,
+      matching as never,
+    );
   });
 
   const body = {
@@ -81,6 +87,21 @@ describe('VacancyCompetenceRequirementService', () => {
   it('replaces the whole set with the given requirements', async () => {
     await service.replace(vacancyId, companyId, body);
     expect(requirements.replaceForVacancy).toHaveBeenCalledWith(vacancyId, body.requirements);
+  });
+
+  it('recomputes the matches of the vacancy after replacing its requirements', async () => {
+    await service.replace(vacancyId, companyId, body);
+    expect(matching.recalculateForVacancy).toHaveBeenCalledWith(vacancyId);
+    expect(requirements.replaceForVacancy.mock.invocationCallOrder[0]).toBeLessThan(
+      matching.recalculateForVacancy.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not recompute when the request is rejected', async () => {
+    requirements.findMissingCompetenceIds.mockResolvedValue([competenceId]);
+    await expect(service.replace(vacancyId, companyId, body)).rejects.toThrow();
+    await expect(service.replace(vacancyId, 'another-company', body)).rejects.toThrow();
+    expect(matching.recalculateForVacancy).not.toHaveBeenCalled();
   });
 
   it('rejects the same competence twice with 422', async () => {
