@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -56,7 +57,19 @@ export class AuthGuard implements CanActivate {
         message: 'Token Invalid',
       });
     }
+    this.bindCompanyContext(request);
     return true;
+  }
+
+  // The company comes from the verified token. A companyid header is tolerated only when it
+  // names that same company; anything else is a spoof attempt.
+  private bindCompanyContext(request: Request): void {
+    const tokenCompanyId = request.auth?.companyId ?? undefined;
+    const headerCompanyId = request.headers['companyid'];
+    if (headerCompanyId !== undefined && headerCompanyId !== tokenCompanyId) {
+      throw new ForbiddenException('companyid header does not match the authenticated company');
+    }
+    request.companyId = tokenCompanyId;
   }
 
   private extractTokenFromHeader(request: Request): string | undefined {

@@ -8,7 +8,6 @@ import {
   createMockServices,
 } from '../../helpers/auth-helper';
 import { authGuardProvider } from '../../helpers/auth-guard.provider';
-import { CompanyContextMiddleware } from '../../../src/shared/middlewares/company-context.middleware';
 import { DashboardController } from '../../../src/domain/dashboard/dashboard.controller';
 import { DashboardServiceInterface } from '../../../src/domain/dashboard/interfaces/dashboard.service.interface';
 
@@ -80,8 +79,6 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(new ValidationPipe());
-    const companyContext = new CompanyContextMiddleware();
-    app.use(companyContext.use.bind(companyContext));
     await app.init();
 
     authHelper = new AuthHelper(app);
@@ -110,14 +107,18 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       expect(mockDashboardService.getStats).toHaveBeenCalledWith({ companyId: undefined });
     });
 
-    it('should scope stats to the companyid header', async () => {
+    it('should scope stats to the token company', async () => {
       // Arrange
       mockDashboardService.getStats.mockResolvedValue(mockStats);
       const companyId = faker.string.uuid();
 
       // Act
-      const { request: req } = authHelper.authenticatedRequest('get', '/dashboard/stats');
-      const response = await req.set('companyid', companyId);
+      const { request: req } = authHelper.authenticatedRequest(
+        'get',
+        '/dashboard/stats',
+        authHelper.createCompanyUser(companyId),
+      );
+      const response = await req;
 
       // Assert
       expect(response.status).toBe(200);
@@ -167,6 +168,32 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
 
       // Assert
       expectUnauthorizedResponse(response);
+      expect(mockDashboardService.getStats).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('companyid header', () => {
+    it('answers 403 when it differs from the token company and reads nothing', async () => {
+      const { request: req } = authHelper.authenticatedRequest(
+        'get',
+        '/dashboard/stats',
+        authHelper.createCompanyUser(faker.string.uuid()),
+      );
+      const response = await req.set('companyid', faker.string.uuid());
+
+      expect(response.status).toBe(403);
+      expect(mockDashboardService.getStats).not.toHaveBeenCalled();
+    });
+
+    it('does not let a person token scope itself to a company', async () => {
+      const { request: req } = authHelper.authenticatedRequest(
+        'get',
+        '/dashboard/stats',
+        authHelper.createPersonUser(),
+      );
+      const response = await req.set('companyid', faker.string.uuid());
+
+      expect(response.status).toBe(403);
       expect(mockDashboardService.getStats).not.toHaveBeenCalled();
     });
   });
@@ -226,11 +253,11 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       expect(mockDashboardService.getRecentApplications).toHaveBeenCalledWith(10, undefined);
     });
 
-    it('should handle limit parameter and companyid header', async () => {
+    it('should handle limit parameter and token company', async () => {
       // Arrange
       mockDashboardService.getRecentApplications.mockResolvedValue(mockRecentApplications);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { request: req } = authHelper.authenticatedRequest(
@@ -238,7 +265,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
         '/dashboard/recent-applications?limit=5',
         testUser,
       );
-      const response = await req.set('companyid', companyId);
+      const response = await req;
 
       // Assert
       expect(response.status).toBe(200);
@@ -285,11 +312,11 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       expect(mockDashboardService.getTopVacancies).toHaveBeenCalledWith(10, undefined);
     });
 
-    it('should handle limit parameter and companyid header', async () => {
+    it('should handle limit parameter and token company', async () => {
       // Arrange
       mockDashboardService.getTopVacancies.mockResolvedValue(mockTopVacancies);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { request: req } = authHelper.authenticatedRequest(
@@ -297,7 +324,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
         '/dashboard/top-vacancies?limit=20',
         testUser,
       );
-      const response = await req.set('companyid', companyId);
+      const response = await req;
 
       // Assert
       expect(response.status).toBe(200);
@@ -332,11 +359,11 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       expect(mockDashboardService.getApplicationsByStatus).toHaveBeenCalledWith(undefined);
     });
 
-    it('should handle companyid header', async () => {
+    it('should handle token company', async () => {
       // Arrange
       mockDashboardService.getApplicationsByStatus.mockResolvedValue(mockApplicationsByStatus);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { request: req } = authHelper.authenticatedRequest(
@@ -344,7 +371,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
         '/dashboard/applications-by-status',
         testUser,
       );
-      const response = await req.set('companyid', companyId);
+      const response = await req;
 
       // Assert
       expect(response.status).toBe(200);
@@ -382,11 +409,11 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       expect(mockDashboardService.getMonthlyApplications).toHaveBeenCalledWith(6, undefined);
     });
 
-    it('should handle months parameter and companyid header', async () => {
+    it('should handle months parameter and token company', async () => {
       // Arrange
       mockDashboardService.getMonthlyApplications.mockResolvedValue(mockMonthlyApplications);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { request: req } = authHelper.authenticatedRequest(
@@ -394,7 +421,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
         '/dashboard/monthly-applications?months=12',
         testUser,
       );
-      const response = await req.set('companyid', companyId);
+      const response = await req;
 
       // Assert
       expect(response.status).toBe(200);

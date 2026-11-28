@@ -202,7 +202,10 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       it('should create application when authenticated', async () => {
         // Arrange
         mockApplicationService.create.mockResolvedValue(mockApplication);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createTestUser({
+          type: 'PERSON',
+          profileId: createApplicationDto.applicantId,
+        });
 
         // Act
         const { response } = await authHelper.authenticatedPost(

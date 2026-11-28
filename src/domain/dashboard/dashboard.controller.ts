@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { DashboardServiceInterface } from './interfaces/dashboard.service.interface';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
-import { RequestWithCompany } from 'src/shared/middlewares/company-context.middleware';
+import { Request } from 'express';
 
 @Controller('dashboard')
 export class DashboardController {
@@ -22,7 +22,7 @@ export class DashboardController {
   @Get('stats')
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async stats(@Req() { companyId }: RequestWithCompany, @Query() filters?: any) {
+  public async stats(@Req() { companyId }: Request, @Query() filters?: any) {
     this.logger.debug('Stats: called', { filters });
     return this.service.getStats({ ...filters, companyId });
   }
@@ -31,7 +31,7 @@ export class DashboardController {
   @HttpCode(HttpStatus.OK)
   @Authorized()
   public async recentApplications(
-    @Req() request: RequestWithCompany,
+    @Req() request: Request,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
     this.logger.debug('RecentApplications: called', { limit, companyId: request.companyId });
@@ -42,7 +42,7 @@ export class DashboardController {
   @HttpCode(HttpStatus.OK)
   @Authorized()
   public async topVacancies(
-    @Req() request: RequestWithCompany,
+    @Req() request: Request,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
   ) {
     this.logger.debug('TopVacancies: called', { limit, companyId: request.companyId });
@@ -52,7 +52,7 @@ export class DashboardController {
   @Get('applications-by-status')
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async applicationsByStatus(@Req() request: RequestWithCompany) {
+  public async applicationsByStatus(@Req() request: Request) {
     this.logger.debug('ApplicationsByStatus: called', { companyId: request.companyId });
     return this.service.getApplicationsByStatus(request.companyId);
   }
@@ -61,7 +61,7 @@ export class DashboardController {
   @HttpCode(HttpStatus.OK)
   @Authorized()
   public async monthlyApplications(
-    @Req() request: RequestWithCompany,
+    @Req() request: Request,
     @Query('months', new DefaultValuePipe(6), ParseIntPipe) months?: number,
   ) {
     this.logger.debug('MonthlyApplications: called', { months, companyId: request.companyId });

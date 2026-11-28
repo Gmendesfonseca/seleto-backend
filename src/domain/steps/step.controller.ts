@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { StepService } from './interfaces/step.service.interface';
 import { CreateStepDto, UpdateStepDto, StepQueryDto } from './dto/step.dto';
-import { RequestWithCompany } from 'src/shared/middlewares/company-context.middleware';
+import { Request } from 'express';
 
 @Controller('steps')
 export class StepController {
@@ -35,7 +35,7 @@ export class StepController {
   }
 
   @Post()
-  async store(@Body() dto: Omit<CreateStepDto, 'companyId'>, @Req() req: RequestWithCompany) {
+  async store(@Body() dto: Omit<CreateStepDto, 'companyId'>, @Req() req: Request) {
     this.logger.debug('Store: Called', { dto });
     return this.service.create({ ...dto, companyId: req.companyId ?? '' });
   }
