@@ -10,7 +10,11 @@ import { VacancyCompetenceRequirement } from '../competences/vacancy-competence-
 import { PersonExperience } from '../persons/person-experience.model';
 import { PersonFormation } from '../persons/person-formation.model';
 import { Application } from '../applications/application.model';
+import { Transaction } from 'sequelize';
+import { DateTime } from 'luxon';
 import { ScoringPerson, scoreMatch, toScoringVacancy } from './match-scoring';
+
+const RECALCULATION_CHUNK_SIZE = 1000;
 
 @Injectable()
 export class MatchingService implements MatchingServiceInterface {
@@ -25,16 +29,86 @@ export class MatchingService implements MatchingServiceInterface {
     private readonly vacancyModel: typeof Vacancy,
     @InjectModel(Application)
     private readonly applicationModel: typeof Application,
+    @InjectModel(PersonCompetence)
+    private readonly personCompetenceModel: typeof PersonCompetence,
+    @InjectModel(PersonExperience)
+    private readonly personExperienceModel: typeof PersonExperience,
+    @InjectModel(PersonFormation)
+    private readonly personFormationModel: typeof PersonFormation,
   ) {}
 
-  async recalculateForVacancy(vacancyId: string): Promise<void> {
+  async recalculateForVacancy(vacancyId: string, transaction?: Transaction): Promise<void> {
+    const vacancy = await this.vacancyModel.findByPk(vacancyId, {
+      include: [{ model: VacancyCompetenceRequirement, as: 'competence_requirements' }],
+      transaction,
+    });
+    if (!vacancy) {
+      throw new NotFoundException(`Vacancy with id ${vacancyId} not found`);
+    }
+    const scoringVacancy = toScoringVacancy(vacancy);
+
     const applications = await this.applicationModel.findAll({
       where: { vacancyId },
       attributes: ['applicantId'],
+      raw: true,
+      transaction,
     });
-    for (const application of applications) {
-      await this.calculateMatch(application.applicantId, vacancyId);
+    const personIds = [...new Set(applications.map((application) => application.applicantId))];
+
+    const now = DateTime.now();
+    for (let i = 0; i < personIds.length; i += RECALCULATION_CHUNK_SIZE) {
+      const chunk = personIds.slice(i, i + RECALCULATION_CHUNK_SIZE);
+      const persons = await this.loadScoringPersons(chunk, transaction);
+      const calculatedAt = new Date();
+      const rows = [...persons].map(([personId, person]) => ({
+        personId,
+        vacancyId,
+        ...scoreMatch(person, scoringVacancy, now),
+        calculatedAt,
+      }));
+      await this.repository.bulkUpsert(rows, transaction);
     }
+  }
+
+  private async loadScoringPersons(
+    personIds: string[],
+    transaction?: Transaction,
+  ): Promise<Map<string, ScoringPerson>> {
+    const [persons, competences, experiences, formations] = await Promise.all([
+      this.personModel.findAll({
+        where: { id: personIds },
+        attributes: ['id'],
+        raw: true,
+        transaction,
+      }),
+      this.personCompetenceModel.findAll({
+        where: { person_id: personIds },
+        attributes: ['person_id', 'competence_id', 'proficiency_level', 'years_of_experience'],
+        raw: true,
+        transaction,
+      }),
+      this.personExperienceModel.findAll({
+        where: { personId: personIds },
+        attributes: ['personId', 'startDate', 'endDate'],
+        raw: true,
+        transaction,
+      }),
+      this.personFormationModel.findAll({
+        where: { personId: personIds },
+        attributes: ['personId'],
+        raw: true,
+        transaction,
+      }),
+    ]);
+
+    const result = new Map<string, ScoringPerson>(
+      persons.map((person) => [person.id, { competences: [], experiences: [], formations: [] }]),
+    );
+    for (const row of competences) result.get(row.person_id)?.competences.push(row);
+    for (const row of experiences) result.get(row.personId)?.experiences.push(row);
+    // The scorer only needs to know that a formation exists (see calculateMatch)
+    for (const row of formations) result.get(row.personId)?.formations.push({});
+    return result;
   }
 
   async calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch> {

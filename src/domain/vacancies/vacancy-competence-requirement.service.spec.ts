@@ -86,15 +86,33 @@ describe('VacancyCompetenceRequirementService', () => {
 
   it('replaces the whole set with the given requirements', async () => {
     await service.replace(vacancyId, companyId, body);
-    expect(requirements.replaceForVacancy).toHaveBeenCalledWith(vacancyId, body.requirements);
+    expect(requirements.replaceForVacancy).toHaveBeenCalledWith(
+      vacancyId,
+      body.requirements,
+      expect.any(Function),
+    );
   });
 
-  it('recomputes the matches of the vacancy after replacing its requirements', async () => {
+  it('recomputes the matches of the vacancy inside the replacement transaction', async () => {
+    const transaction = { id: 'tx' };
+    requirements.replaceForVacancy.mockImplementation(async (_id, _items, afterReplace) => {
+      await afterReplace(transaction);
+      return [storedRow];
+    });
+
     await service.replace(vacancyId, companyId, body);
-    expect(matching.recalculateForVacancy).toHaveBeenCalledWith(vacancyId);
-    expect(requirements.replaceForVacancy.mock.invocationCallOrder[0]).toBeLessThan(
-      matching.recalculateForVacancy.mock.invocationCallOrder[0],
-    );
+
+    expect(matching.recalculateForVacancy).toHaveBeenCalledWith(vacancyId, transaction);
+  });
+
+  it('fails the replacement when the recompute fails', async () => {
+    requirements.replaceForVacancy.mockImplementation(async (_id, _items, afterReplace) => {
+      await afterReplace({});
+      return [storedRow];
+    });
+    matching.recalculateForVacancy.mockRejectedValue(new Error('boom'));
+
+    await expect(service.replace(vacancyId, companyId, body)).rejects.toThrow('boom');
   });
 
   it('does not recompute when the request is rejected', async () => {

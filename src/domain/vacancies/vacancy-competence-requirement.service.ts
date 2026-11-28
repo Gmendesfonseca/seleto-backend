@@ -45,8 +45,11 @@ export class VacancyCompetenceRequirementService
       throw new UnprocessableEntityException(`Unknown competences: ${missing.join(', ')}`);
     }
 
-    const rows = await this.requirements.replaceForVacancy(vacancyId, dto.requirements);
-    await this.matching.recalculateForVacancy(vacancyId);
+    const rows = await this.requirements.replaceForVacancy(
+      vacancyId,
+      dto.requirements,
+      (transaction) => this.matching.recalculateForVacancy(vacancyId, transaction),
+    );
     return rows.map(toResponse);
   }
 }

@@ -1,8 +1,9 @@
+import { Transaction } from 'sequelize';
 import { CandidateVacancyMatch } from './candidate-vacancy-match.interface';
 
 export abstract class MatchingServiceInterface {
   abstract calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch>;
-  abstract recalculateForVacancy(vacancyId: string): Promise<void>;
+  abstract recalculateForVacancy(vacancyId: string, transaction?: Transaction): Promise<void>;
   abstract recalculateMatch(matchId: string): Promise<CandidateVacancyMatch>;
   abstract findMatchesForVacancy(
     vacancyId: string,
