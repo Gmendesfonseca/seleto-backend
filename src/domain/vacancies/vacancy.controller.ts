@@ -11,10 +11,14 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { VacancyServiceInterface } from './interfaces/vacancy.service.interface';
 import { CreateVacancyDto, UpdateVacancyDto, VacancyQueryDto } from './dto/vacancy.dto';
-import { RequestWithCompany } from '../../shared/middlewares/company-context.middleware';
+import { Request } from 'express';
+import { VacancyStatus } from './interfaces/vacancy.interface';
+import { CompanyAccountGuard } from '../../shared/guards/company-account.guard';
 
 @Controller('vacancies')
 export class VacancyController {
@@ -23,10 +27,12 @@ export class VacancyController {
   constructor(private readonly service: VacancyServiceInterface) {}
 
   @Get()
-  async index(@Query() dto: VacancyQueryDto, @Req() request: RequestWithCompany) {
+  async index(@Query() dto: VacancyQueryDto, @Req() req: Request) {
     this.logger.debug('Index: Called', { dto });
-    const companyId = request.companyId;
-    return this.service.findAll({ ...dto, companyId });
+    if (req.auth?.type === 'COMPANY') {
+      return this.service.findAll({ ...dto, companyId: req.auth.companyId ?? undefined });
+    }
+    return this.service.findAll({ ...dto, status: VacancyStatus.PUBLISHED });
   }
 
   @Get('published')
@@ -35,63 +41,81 @@ export class VacancyController {
     return this.service.findPublished();
   }
 
+  // Companies read only their own vacancies; persons read published ones so they can apply.
   @Get(':id')
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('FindOne: Called', { id });
-    return this.service.findOne(id);
+    if (req.auth?.type === 'COMPANY') {
+      return this.service.findOne(id, req.auth.companyId);
+    }
+    return this.service.findPublishedOne(id);
   }
 
   @Post()
-  async store(@Body() dto: CreateVacancyDto) {
+  @UseGuards(CompanyAccountGuard)
+  async store(@Body() dto: CreateVacancyDto, @Req() req: Request) {
     this.logger.debug('Create: Called', { dto });
-    return this.service.create(dto);
+    return this.service.create({ ...dto, companyId: req.auth!.companyId! });
+  }
+
+  @Put('reorder')
+  @UseGuards(CompanyAccountGuard)
+  async reorderSteps(
+    @Body() { vacancyId, stepIds }: { vacancyId: string; stepIds: string[] },
+    @Req() req: Request,
+  ) {
+    this.logger.debug('ReorderSteps: Called', { vacancyId, stepIds });
+    return this.service.reorderSteps(vacancyId, req.auth!.companyId, stepIds);
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() dto: UpdateVacancyDto) {
+  @UseGuards(CompanyAccountGuard)
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateVacancyDto,
+    @Req() req: Request,
+  ) {
     this.logger.debug('Update: Called', { id, dto });
-    return this.service.update(id, dto);
+    return this.service.update(id, req.auth!.companyId, dto);
   }
 
   @Delete(':id')
+  @UseGuards(CompanyAccountGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('Remove: Called', { id });
-    await this.service.remove(id);
+    await this.service.remove(id, req.auth!.companyId);
   }
 
   @Post(':id/publish')
-  async publish(@Param('id') id: string) {
+  @UseGuards(CompanyAccountGuard)
+  async publish(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('Publish: Called', { id });
-    return this.service.publishVacancy(id);
+    return this.service.publishVacancy(id, req.auth!.companyId);
   }
 
   @Post(':id/close')
-  async close(@Param('id') id: string) {
+  @UseGuards(CompanyAccountGuard)
+  async close(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('Close: Called', { id });
-    return this.service.closeVacancy(id);
+    return this.service.closeVacancy(id, req.auth!.companyId);
   }
 
   @Get(':id/best-candidates')
   async findBestCandidates(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: Request,
     @Query('minScore') minScore?: number,
     @Query('limit') limit?: number,
   ) {
     this.logger.debug('FindBestCandidates: Called', { id });
-    return this.service.findBestCandidates(id, minScore, limit);
+    return this.service.findBestCandidates(id, req.auth?.companyId ?? null, minScore, limit);
   }
 
   @Get(':id/best-candidate')
-  async findBestCandidate(@Param('id') id: string) {
+  async findBestCandidate(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('FindBestCandidate: Called', { id });
-    return this.service.findBestCandidate(id);
-  }
-
-  @Put('reorder')
-  async reorderSteps(@Body() { vacancyId, stepIds }: { vacancyId: string; stepIds: string[] }) {
-    this.logger.debug('ReorderSteps: Called', { vacancyId, stepIds });
-    return this.service.reorderSteps(vacancyId, stepIds);
+    return this.service.findBestCandidate(id, req.auth?.companyId ?? null);
   }
 
   // @Get(':vacancyId/applications')
