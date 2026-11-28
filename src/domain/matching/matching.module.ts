@@ -7,6 +7,7 @@ import { PersonCompetence } from '../persons/person-competence.model';
 import { VacancyCompetenceRequirement } from '../competences/vacancy-competence-requirement.model';
 import { PersonExperience } from '../persons/person-experience.model';
 import { PersonFormation } from '../persons/person-formation.model';
+import { Application } from '../applications/application.model';
 import { MatchingService } from './matching.service';
 import { MatchingController } from './matching.controller';
 import { CandidateVacancyMatchSequelizeRepository } from './repositories/candidate-vacancy-match.sequelize.repository';
@@ -24,6 +25,7 @@ import { CompetenceModule } from '../competences/competence.module';
       VacancyCompetenceRequirement,
       PersonExperience,
       PersonFormation,
+      Application,
     ]),
     CompetenceModule,
   ],

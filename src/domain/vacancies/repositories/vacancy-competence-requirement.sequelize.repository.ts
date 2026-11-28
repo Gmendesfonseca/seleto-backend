@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Competence } from '../../competences/competence.model';
@@ -37,6 +38,7 @@ export class VacancyCompetenceRequirementSequelizeRepository
   async replaceForVacancy(
     vacancyId: string,
     requirements: CompetenceRequirementItemDto[],
+    afterReplace?: (transaction: Transaction) => Promise<void>,
   ): Promise<VacancyCompetenceRequirement[]> {
     await this.model.sequelize!.transaction(async (transaction) => {
       await this.model.destroy({ where: { vacancy_id: vacancyId }, transaction });
@@ -50,6 +52,7 @@ export class VacancyCompetenceRequirementSequelizeRepository
         })) as VacancyCompetenceRequirement[],
         { transaction },
       );
+      await afterReplace?.(transaction);
     });
     return this.findByVacancy(vacancyId);
   }

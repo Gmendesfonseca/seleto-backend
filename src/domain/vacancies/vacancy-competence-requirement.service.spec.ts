@@ -16,22 +16,28 @@ describe('VacancyCompetenceRequirementService', () => {
     weight: 60,
   };
 
-  let vacancies: { findOne: jest.Mock };
+  let vacancies: { findCompanyId: jest.Mock };
   let requirements: {
     findByVacancy: jest.Mock;
     findMissingCompetenceIds: jest.Mock;
     replaceForVacancy: jest.Mock;
   };
+  let matching: { recalculateForVacancy: jest.Mock };
   let service: VacancyCompetenceRequirementService;
 
   beforeEach(() => {
-    vacancies = { findOne: jest.fn().mockResolvedValue({ id: vacancyId, company_id: companyId }) };
+    vacancies = { findCompanyId: jest.fn().mockResolvedValue(companyId) };
     requirements = {
       findByVacancy: jest.fn().mockResolvedValue([storedRow]),
       findMissingCompetenceIds: jest.fn().mockResolvedValue([]),
       replaceForVacancy: jest.fn().mockResolvedValue([storedRow]),
     };
-    service = new VacancyCompetenceRequirementService(vacancies as never, requirements as never);
+    matching = { recalculateForVacancy: jest.fn().mockResolvedValue(undefined) };
+    service = new VacancyCompetenceRequirementService(
+      vacancies as never,
+      requirements as never,
+      matching as never,
+    );
   });
 
   const body = {
@@ -74,13 +80,46 @@ describe('VacancyCompetenceRequirementService', () => {
   });
 
   it('answers 404 when the vacancy does not exist', async () => {
-    vacancies.findOne.mockResolvedValue(null);
+    vacancies.findCompanyId.mockResolvedValue(null);
     await expect(service.list(vacancyId, companyId)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('replaces the whole set with the given requirements', async () => {
     await service.replace(vacancyId, companyId, body);
-    expect(requirements.replaceForVacancy).toHaveBeenCalledWith(vacancyId, body.requirements);
+    expect(requirements.replaceForVacancy).toHaveBeenCalledWith(
+      vacancyId,
+      body.requirements,
+      expect.any(Function),
+    );
+  });
+
+  it('recomputes the matches of the vacancy inside the replacement transaction', async () => {
+    const transaction = { id: 'tx' };
+    requirements.replaceForVacancy.mockImplementation(async (_id, _items, afterReplace) => {
+      await afterReplace(transaction);
+      return [storedRow];
+    });
+
+    await service.replace(vacancyId, companyId, body);
+
+    expect(matching.recalculateForVacancy).toHaveBeenCalledWith(vacancyId, transaction);
+  });
+
+  it('fails the replacement when the recompute fails', async () => {
+    requirements.replaceForVacancy.mockImplementation(async (_id, _items, afterReplace) => {
+      await afterReplace({});
+      return [storedRow];
+    });
+    matching.recalculateForVacancy.mockRejectedValue(new Error('boom'));
+
+    await expect(service.replace(vacancyId, companyId, body)).rejects.toThrow('boom');
+  });
+
+  it('does not recompute when the request is rejected', async () => {
+    requirements.findMissingCompetenceIds.mockResolvedValue([competenceId]);
+    await expect(service.replace(vacancyId, companyId, body)).rejects.toThrow();
+    await expect(service.replace(vacancyId, 'another-company', body)).rejects.toThrow();
+    expect(matching.recalculateForVacancy).not.toHaveBeenCalled();
   });
 
   it('rejects the same competence twice with 422', async () => {

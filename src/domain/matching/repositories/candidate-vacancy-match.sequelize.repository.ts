@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/sequelize';
 import { CandidateVacancyMatch } from '../candidate-vacancy-match.model';
 import { CandidateVacancyMatchRepository } from '../interfaces/candidate-vacancy-match.repository.interface';
 import { CandidateVacancyMatchFilters } from '../interfaces/candidate-vacancy-match.interface';
-import { WhereOptions, Op } from 'sequelize';
+import { WhereOptions, Op, Transaction } from 'sequelize';
 
 @Injectable()
 export class CandidateVacancyMatchSequelizeRepository implements CandidateVacancyMatchRepository {
@@ -90,6 +90,26 @@ export class CandidateVacancyMatchSequelizeRepository implements CandidateVacanc
   async delete(id: string): Promise<void> {
     this.logger.debug('CandidateVacancyMatchSequelizeRepository.delete: Called');
     await this.model.destroy({ where: { id } });
+  }
+
+  async bulkUpsert(
+    rows: Partial<CandidateVacancyMatch>[],
+    transaction?: Transaction,
+  ): Promise<void> {
+    if (rows.length === 0) return;
+    await this.model.bulkCreate(rows as any[], {
+      transaction,
+      updateOnDuplicate: [
+        'matchScore',
+        'scoreBreakdown',
+        'matchedCompetencesCount',
+        'requiredCompetencesCount',
+        'totalCompetencesCount',
+        'calculatedAt',
+        'updatedAt',
+      ],
+      conflictAttributes: ['personId', 'vacancyId'],
+    });
   }
 
   async upsert(data: Partial<CandidateVacancyMatch>): Promise<CandidateVacancyMatch> {

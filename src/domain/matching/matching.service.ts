@@ -5,42 +5,20 @@ import { CandidateVacancyMatchRepository } from './interfaces/candidate-vacancy-
 import { CandidateVacancyMatch } from './interfaces/candidate-vacancy-match.interface';
 import { Person } from '../persons/person.model';
 import { Vacancy } from '../vacancies/vacancy.model';
-import { PersonCompetence, ProficiencyLevel } from '../persons/person-competence.model';
-import {
-  VacancyCompetenceRequirement,
-  RequirementPriority,
-} from '../competences/vacancy-competence-requirement.model';
+import { PersonCompetence } from '../persons/person-competence.model';
+import { VacancyCompetenceRequirement } from '../competences/vacancy-competence-requirement.model';
 import { PersonExperience } from '../persons/person-experience.model';
 import { PersonFormation } from '../persons/person-formation.model';
+import { Application } from '../applications/application.model';
+import { Transaction } from 'sequelize';
 import { DateTime } from 'luxon';
+import { ScoringPerson, scoreMatch, toScoringVacancy } from './match-scoring';
+
+const RECALCULATION_CHUNK_SIZE = 1000;
 
 @Injectable()
 export class MatchingService implements MatchingServiceInterface {
   private readonly logger = new Logger(MatchingService.name);
-
-  // Weights for different matching criteria (total should be 100)
-  private readonly WEIGHTS = {
-    COMPETENCE: 40,
-    EXPERIENCE: 25,
-    EDUCATION: 15,
-    LOCATION: 10,
-    SALARY: 10,
-  };
-
-  // Proficiency level scores
-  private readonly PROFICIENCY_SCORES = {
-    [ProficiencyLevel.BEGINNER]: 25,
-    [ProficiencyLevel.INTERMEDIATE]: 50,
-    [ProficiencyLevel.ADVANCED]: 75,
-    [ProficiencyLevel.EXPERT]: 100,
-  };
-
-  // Priority weights for competence requirements
-  private readonly PRIORITY_WEIGHTS = {
-    [RequirementPriority.REQUIRED]: 3,
-    [RequirementPriority.PREFERRED]: 2,
-    [RequirementPriority.NICE_TO_HAVE]: 1,
-  };
 
   constructor(
     @Inject(CandidateVacancyMatchRepository)
@@ -49,7 +27,89 @@ export class MatchingService implements MatchingServiceInterface {
     private readonly personModel: typeof Person,
     @InjectModel(Vacancy)
     private readonly vacancyModel: typeof Vacancy,
+    @InjectModel(Application)
+    private readonly applicationModel: typeof Application,
+    @InjectModel(PersonCompetence)
+    private readonly personCompetenceModel: typeof PersonCompetence,
+    @InjectModel(PersonExperience)
+    private readonly personExperienceModel: typeof PersonExperience,
+    @InjectModel(PersonFormation)
+    private readonly personFormationModel: typeof PersonFormation,
   ) {}
+
+  async recalculateForVacancy(vacancyId: string, transaction?: Transaction): Promise<void> {
+    const vacancy = await this.vacancyModel.findByPk(vacancyId, {
+      include: [{ model: VacancyCompetenceRequirement, as: 'competence_requirements' }],
+      transaction,
+    });
+    if (!vacancy) {
+      throw new NotFoundException(`Vacancy with id ${vacancyId} not found`);
+    }
+    const scoringVacancy = toScoringVacancy(vacancy);
+
+    const applications = await this.applicationModel.findAll({
+      where: { vacancyId },
+      attributes: ['applicantId'],
+      raw: true,
+      transaction,
+    });
+    const personIds = [...new Set(applications.map((application) => application.applicantId))];
+
+    const now = DateTime.now();
+    for (let i = 0; i < personIds.length; i += RECALCULATION_CHUNK_SIZE) {
+      const chunk = personIds.slice(i, i + RECALCULATION_CHUNK_SIZE);
+      const persons = await this.loadScoringPersons(chunk, transaction);
+      const calculatedAt = new Date();
+      const rows = [...persons].map(([personId, person]) => ({
+        personId,
+        vacancyId,
+        ...scoreMatch(person, scoringVacancy, now),
+        calculatedAt,
+      }));
+      await this.repository.bulkUpsert(rows, transaction);
+    }
+  }
+
+  private async loadScoringPersons(
+    personIds: string[],
+    transaction?: Transaction,
+  ): Promise<Map<string, ScoringPerson>> {
+    const [persons, competences, experiences, formations] = await Promise.all([
+      this.personModel.findAll({
+        where: { id: personIds },
+        attributes: ['id'],
+        raw: true,
+        transaction,
+      }),
+      this.personCompetenceModel.findAll({
+        where: { person_id: personIds },
+        attributes: ['person_id', 'competence_id', 'proficiency_level', 'years_of_experience'],
+        raw: true,
+        transaction,
+      }),
+      this.personExperienceModel.findAll({
+        where: { personId: personIds },
+        attributes: ['personId', 'startDate', 'endDate'],
+        raw: true,
+        transaction,
+      }),
+      this.personFormationModel.findAll({
+        where: { personId: personIds },
+        attributes: ['personId'],
+        raw: true,
+        transaction,
+      }),
+    ]);
+
+    const result = new Map<string, ScoringPerson>(
+      persons.map((person) => [person.id, { competences: [], experiences: [], formations: [] }]),
+    );
+    for (const row of competences) result.get(row.person_id)?.competences.push(row);
+    for (const row of experiences) result.get(row.personId)?.experiences.push(row);
+    // The scorer only needs to know that a formation exists (see calculateMatch)
+    for (const row of formations) result.get(row.personId)?.formations.push({});
+    return result;
+  }
 
   async calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch> {
     this.logger.debug('MatchingService.calculateMatch: Called');
@@ -76,36 +136,20 @@ export class MatchingService implements MatchingServiceInterface {
       throw new NotFoundException(`Vacancy with id ${vacancyId} not found`);
     }
 
-    // Calculate individual scores
-    const competenceScore = this.calculateCompetenceMatch(person, vacancy);
-    const experienceScore = this.calculateExperienceMatch(person, vacancy);
-    const educationScore = this.calculateEducationMatch(person, vacancy);
-    const locationScore = this.calculateLocationMatch(person, vacancy);
-    const salaryScore = this.calculateSalaryMatch(person, vacancy);
-
-    // Calculate weighted overall score
-    const matchScore =
-      (competenceScore.score * this.WEIGHTS.COMPETENCE +
-        experienceScore * this.WEIGHTS.EXPERIENCE +
-        educationScore * this.WEIGHTS.EDUCATION +
-        locationScore * this.WEIGHTS.LOCATION +
-        salaryScore * this.WEIGHTS.SALARY) /
-      100;
+    const score = scoreMatch(
+      {
+        competences: person.competences || [],
+        experiences: person.experiences || [],
+        // PersonFormation has no `degree_type` attribute: the scorer only sees that formations exist
+        formations: (person.formations || []) as ScoringPerson['formations'],
+      },
+      toScoringVacancy(vacancy),
+    );
 
     const matchData: Partial<CandidateVacancyMatch> = {
       personId,
       vacancyId,
-      matchScore: Math.round(matchScore * 100) / 100,
-      scoreBreakdown: {
-        competence_match: competenceScore.score,
-        experience_match: experienceScore,
-        education_match: educationScore,
-        location_match: locationScore,
-        salary_match: salaryScore,
-      },
-      matchedCompetencesCount: competenceScore.matchedCount,
-      requiredCompetencesCount: competenceScore.requiredCount,
-      totalCompetencesCount: competenceScore.totalCount,
+      ...score,
       calculatedAt: new Date(),
     };
 
@@ -151,172 +195,5 @@ export class MatchingService implements MatchingServiceInterface {
     this.logger.debug('MatchingService.getBestMatchForVacancy: Called');
     const matches = await this.findMatchesForVacancy(vacancyId, 0, 1);
     return matches.length > 0 ? matches[0] : null;
-  }
-
-  // Private helper methods for calculating individual match scores
-
-  private toDateTime(value: any): DateTime | null {
-    if (!value) return null;
-    if (DateTime.isDateTime(value)) return value;
-    const jsDate = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(jsDate.getTime())) return null;
-    return DateTime.fromJSDate(jsDate);
-  }
-
-  private calculateCompetenceMatch(
-    person: Person,
-    vacancy: Vacancy,
-  ): {
-    score: number;
-    matchedCount: number;
-    requiredCount: number;
-    totalCount: number;
-  } {
-    const personCompetences = person.competences || [];
-    const vacancyRequirements = vacancy.competence_requirements || [];
-
-    if (vacancyRequirements.length === 0) {
-      return { score: 100, matchedCount: 0, requiredCount: 0, totalCount: 0 };
-    }
-
-    let totalWeightedScore = 0;
-    let totalPossibleScore = 0;
-    let matchedCount = 0;
-    let requiredCount = 0;
-
-    // Count required competences
-    requiredCount = vacancyRequirements.filter(
-      (req: any) => req.priority === RequirementPriority.REQUIRED,
-    ).length;
-
-    for (const requirement of vacancyRequirements) {
-      const priorityWeight = this.PRIORITY_WEIGHTS[requirement.priority];
-      totalPossibleScore += priorityWeight * 100;
-
-      const personComp = personCompetences.find(
-        (pc: any) => pc.competence_id === requirement.competence_id,
-      );
-
-      if (personComp) {
-        matchedCount++;
-        const proficiencyScore = this.PROFICIENCY_SCORES[personComp.proficiency_level];
-
-        // Check years of experience requirement
-        let experienceMultiplier = 1;
-        if (requirement.minimum_years_experience && personComp.years_of_experience) {
-          if (personComp.years_of_experience < requirement.minimum_years_experience) {
-            experienceMultiplier =
-              personComp.years_of_experience / requirement.minimum_years_experience;
-          }
-        }
-
-        totalWeightedScore += priorityWeight * proficiencyScore * experienceMultiplier;
-      }
-    }
-
-    const score = totalPossibleScore > 0 ? (totalWeightedScore / totalPossibleScore) * 100 : 0;
-
-    return {
-      score: Math.round(score * 100) / 100,
-      matchedCount,
-      requiredCount,
-      totalCount: vacancyRequirements.length,
-    };
-  }
-
-  private calculateExperienceMatch(person: Person, vacancy: Vacancy): number {
-    const personExperiences = person.experiences || [];
-
-    if (personExperiences.length === 0) {
-      return 50; // Neutral score if no experience data
-    }
-
-    // Calculate total years of experience (accept Date, string, or Luxon DateTime)
-    let totalYears = 0;
-    for (const exp of personExperiences) {
-      // Normalize start and end to Luxon DateTime
-      const rawStart = (exp as any).startDate ?? (exp as any).start_date;
-      const rawEnd = (exp as any).endDate ?? (exp as any).end_date;
-
-      const start = this.toDateTime(rawStart);
-      const end = this.toDateTime(rawEnd) ?? DateTime.now();
-
-      if (!start || !end) continue;
-
-      const years = (end.toMillis() - start.toMillis()) / (1000 * 60 * 60 * 24 * 365);
-      if (!Number.isNaN(years) && years > 0) totalYears += years;
-    }
-
-    // Match against vacancy level requirements
-    const levelExperienceMap = {
-      entry: 0,
-      junior: 1,
-      mid: 3,
-      senior: 5,
-      lead: 8,
-    } as const;
-
-    const requiredYears = (levelExperienceMap as any)[vacancy.level] ?? 0;
-
-    // If vacancy requires 0 years, treat candidate with any experience as good fit
-    if (requiredYears === 0) {
-      return totalYears > 0 ? 100 : 50;
-    }
-
-    let result: number;
-    if (totalYears >= requiredYears) {
-      // Over-qualified candidates get slightly lower scores
-      const overQualificationPenalty = Math.min((totalYears - requiredYears) / requiredYears, 0.2);
-      result = Math.max(70, 100 - overQualificationPenalty * 30);
-    } else {
-      // Under-qualified
-      result = Math.max(0, (totalYears / requiredYears) * 100);
-    }
-
-    return Number.isNaN(result) ? 0 : result;
-  }
-
-  private calculateEducationMatch(person: Person, _vacancy: Vacancy): number {
-    const personFormations = person.formations || [];
-
-    if (personFormations.length === 0) {
-      return 60; // Neutral-low score if no education data
-    }
-
-    // Simple education match - can be enhanced based on vacancy requirements
-    // For now, having any education is positive
-    const hasHigherEducation = personFormations.some(
-      (f: any) =>
-        f.degree_type === 'bachelor' || f.degree_type === 'master' || f.degree_type === 'doctorate',
-    );
-
-    return hasHigherEducation ? 100 : 75;
-  }
-
-  private calculateLocationMatch(person: Person, vacancy: Vacancy): number {
-    // If vacancy is remote, location is not a factor
-    if (vacancy.work_mode === 'remote') {
-      return 100;
-    }
-
-    // If we don't have location data, return neutral score
-    if (!vacancy.location) {
-      return 70;
-    }
-
-    // For hybrid/onsite, would need to compare locations
-    // Simplified: if person has no location data, return lower score
-    return 70; // Placeholder - would need actual location comparison logic
-  }
-
-  private calculateSalaryMatch(person: Person, vacancy: Vacancy): number {
-    // If no salary range specified, return perfect match
-    if (!vacancy.salaryMin && !vacancy.salaryMax) {
-      return 100;
-    }
-
-    // Simplified salary match - would need person's salary expectations
-    // For now, assume salary is acceptable
-    return 80; // Placeholder - would need person's salary expectations
   }
 }

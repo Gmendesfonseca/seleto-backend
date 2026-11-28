@@ -7,8 +7,8 @@ export async function assertVacancyBelongsTo(
   vacancyId: string,
   companyId: string | null,
 ): Promise<void> {
-  const vacancy = await vacancies.findOne(vacancyId);
-  if (!vacancy || !companyId || vacancy.company_id !== companyId) {
+  const ownerCompanyId = await vacancies.findCompanyId(vacancyId);
+  if (!ownerCompanyId || !companyId || ownerCompanyId !== companyId) {
     throw new NotFoundException('Vacancy not found');
   }
 }

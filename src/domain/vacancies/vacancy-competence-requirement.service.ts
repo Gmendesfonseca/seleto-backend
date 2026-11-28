@@ -6,6 +6,7 @@ import {
 } from './dto/vacancy-competence-requirement.dto';
 import { VacancyCompetenceRequirementRepository } from './interfaces/vacancy-competence-requirement.repository.interface';
 import { VacancyCompetenceRequirementServiceInterface } from './interfaces/vacancy-competence-requirement.service.interface';
+import { MatchingServiceInterface } from '../matching/interfaces/matching.service.interface';
 import { VacancyRepository } from './interfaces/vacancy.repository.interface';
 import { assertVacancyBelongsTo } from './vacancy-ownership';
 
@@ -16,6 +17,7 @@ export class VacancyCompetenceRequirementService
   constructor(
     private readonly vacancies: VacancyRepository,
     private readonly requirements: VacancyCompetenceRequirementRepository,
+    private readonly matching: MatchingServiceInterface,
   ) {}
 
   async list(
@@ -43,7 +45,11 @@ export class VacancyCompetenceRequirementService
       throw new UnprocessableEntityException(`Unknown competences: ${missing.join(', ')}`);
     }
 
-    const rows = await this.requirements.replaceForVacancy(vacancyId, dto.requirements);
+    const rows = await this.requirements.replaceForVacancy(
+      vacancyId,
+      dto.requirements,
+      (transaction) => this.matching.recalculateForVacancy(vacancyId, transaction),
+    );
     return rows.map(toResponse);
   }
 }
