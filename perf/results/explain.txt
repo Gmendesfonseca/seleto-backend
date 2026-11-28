@@ -1,0 +1,50 @@
+                                                                                             QUERY PLAN                                                                                              
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..180.32 rows=50 width=259) (actual time=0.013..0.074 rows=50 loops=1)
+   Buffers: shared hit=53
+   ->  Index Scan Backward using candidate_vacancy_matches_vacancy_id_match_score on candidate_vacancy_matches  (cost=0.42..33238.20 rows=9238 width=259) (actual time=0.012..0.071 rows=50 loops=1)
+         Index Cond: ((vacancy_id = '3ad5c7f3-a1f7-19e9-4ec9-adbbc948c42a'::uuid) AND (match_score >= '0'::numeric))
+         Buffers: shared hit=53
+ Planning:
+   Buffers: shared hit=256
+ Planning Time: 0.375 ms
+ Execution Time: 0.087 ms
+(9 rows)
+
+                                                                                            QUERY PLAN                                                                                             
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.42..201.61 rows=50 width=259) (actual time=1.172..1.823 rows=50 loops=1)
+   Buffers: shared hit=32 read=20
+   ->  Index Scan Backward using candidate_vacancy_matches_vacancy_id_match_score on candidate_vacancy_matches  (cost=0.42..1927.75 rows=479 width=259) (actual time=1.170..1.818 rows=50 loops=1)
+         Index Cond: ((vacancy_id = '2db19baf-3673-64bb-9b29-81a5a3aa987e'::uuid) AND (match_score >= '0'::numeric))
+         Buffers: shared hit=32 read=20
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.105 ms
+ Execution Time: 1.834 ms
+(9 rows)
+
+                                                                        QUERY PLAN                                                                         
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=44084.08..44089.91 rows=50 width=259) (actual time=87.240..91.384 rows=50 loops=1)
+   Buffers: shared hit=15875 read=20900
+   ->  Gather Merge  (cost=44084.08..44982.24 rows=7698 width=259) (actual time=87.239..91.380 rows=50 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=15875 read=20900
+         ->  Sort  (cost=43084.05..43093.68 rows=3849 width=259) (actual time=84.220..84.223 rows=42 loops=3)
+               Sort Key: match_score DESC
+               Sort Method: top-N heapsort  Memory: 67kB
+               Buffers: shared hit=15875 read=20900
+               Worker 0:  Sort Method: top-N heapsort  Memory: 71kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 67kB
+               ->  Parallel Seq Scan on candidate_vacancy_matches  (cost=0.00..42956.19 rows=3849 width=259) (actual time=0.022..83.758 rows=3333 loops=3)
+                     Filter: ((match_score >= '0'::numeric) AND (vacancy_id = '3ad5c7f3-a1f7-19e9-4ec9-adbbc948c42a'::uuid))
+                     Rows Removed by Filter: 330181
+                     Buffers: shared hit=15803 read=20900
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.098 ms
+ Execution Time: 91.429 ms
+(20 rows)
+
