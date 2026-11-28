@@ -54,4 +54,9 @@ export class PersonFormationSequelizeRepository implements PersonFormationReposi
     }
     await formation.destroy();
   }
+
+  async deleteForPerson(personId: string, id: string): Promise<number> {
+    this.logger.debug('PersonFormationSequelizeRepository.deleteForPerson: Called');
+    return this.model.destroy({ where: { id, personId } });
+  }
 }
