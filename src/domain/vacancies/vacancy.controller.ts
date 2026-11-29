@@ -29,8 +29,8 @@ export class VacancyController {
   @Get()
   async index(@Query() dto: VacancyQueryDto, @Req() req: Request) {
     this.logger.debug('Index: Called', { dto });
-    if (req.auth?.type === 'COMPANY') {
-      return this.service.findAll({ ...dto, companyId: req.auth.companyId ?? undefined });
+    if (req.auth?.companyId) {
+      return this.service.findAll({ ...dto, companyId: req.auth.companyId });
     }
     return this.service.findAll({ ...dto, status: VacancyStatus.PUBLISHED });
   }
@@ -45,7 +45,7 @@ export class VacancyController {
   @Get(':id')
   async findOne(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     this.logger.debug('FindOne: Called', { id });
-    if (req.auth?.type === 'COMPANY') {
+    if (req.auth?.companyId) {
       return this.service.findOne(id, req.auth.companyId);
     }
     return this.service.findPublishedOne(id);

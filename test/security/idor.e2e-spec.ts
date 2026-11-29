@@ -151,7 +151,11 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
   type Method = 'get' | 'post' | 'put' | 'delete';
   const call = async (method: Method, url: string, user: TestUser, body?: object) => {
-    const { request: req } = auth.authenticatedRequest(method, url, user);
+    // Real tokens carry no account type claim, so the suite signs them without one.
+    const { request: req } = auth.authenticatedRequest(method, url, {
+      ...user,
+      type: undefined as never,
+    });
     return body ? req.send(body) : req;
   };
 
@@ -402,7 +406,10 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
   describe('companyid header', () => {
     it('is rejected with 403 when it does not match the token company', async () => {
-      const { request: req } = auth.authenticatedRequest('get', '/vacancies', rival());
+      const { request: req } = auth.authenticatedRequest('get', '/vacancies', {
+        ...rival(),
+        type: undefined as never,
+      });
 
       const res = await req.set('companyid', companyA);
 

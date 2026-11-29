@@ -56,7 +56,7 @@ export class ApplicationController {
   @Authorized()
   public async store(@Body(ValidationPipe) dto: CreateApplicationDto, @Req() req: Request) {
     this.logger.debug('Store: called', dto);
-    if (req.auth?.type !== 'PERSON' || req.auth.profileId !== dto.applicantId) {
+    if (req.auth?.companyId || req.auth?.profileId !== dto.applicantId) {
       throw new ForbiddenException(
         'An application can only be created by the applicant themselves',
       );
