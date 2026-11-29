@@ -32,9 +32,11 @@ import { MailerModule } from './domain/mailers/mailer.module';
 @Module({
   imports: [
     ConfigModule,
+    // Must stay before AuthModule: global guards run in module import order, and the rate limit
+    // has to count requests the auth guard rejects (401).
+    LimitModule,
     AuthModule,
     DatabaseModule,
-    LimitModule,
     HealthModule,
     QueueModule,
     I18nModule,
