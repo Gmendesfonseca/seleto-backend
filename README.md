@@ -81,7 +81,6 @@ npm run test:e2e          # end-to-end (auth, users, companies, applications)
 The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
 
 - **Auth tokens:** a refresh token is accepted as an access token, refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
-- **Secrets in logs:** signin and signup log the request body, password included, at debug level.
 - **Ownership not yet enforced** on users, companies, persons (`GET`), applications by id, steps, process templates, phones, addresses, recruitment, `POST /matching/recalculate/:matchId`, and dashboard aggregates for person tokens.
 - Signup with a duplicate CNPJ returns 500 instead of 409, and signup is not transactional (it can leave an orphan user).
 - `/health` requires auth.
@@ -111,7 +110,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Green baseline: typecheck, lint, unit and e2e fixed; CI workflow added | SWC builds skipped type checking, so errors piled up unseen | 183 type errors → 0; unit 8/9 suites failing → 22/22 (174 tests); e2e 25/25 suites failing → 24/24 (556 tests) |
 | 2026-11 | OpenAPI contract, global competences, person-competence endpoint, vacancy applications/stats endpoints, demo seed | Matching needed real competence data and a documented, CI-checked API to be demonstrable | no contract → `openapi.json` checked in CI by `openapi:check`; `npm run demo:seed` builds a ranked demo vacancy |
 | 2026-11 | Performance harness (1M applications, k6) and batched match recompute on requirement change | The ranking read was already fast (one indexed query, p95 ~3–5 ms); the real gap was stale scores after requirements changed. See `perf/` and ADR 0001 | Recompute for 10,000 applicants: naive 31.4 s / 40,010 SQL statements → batched 4.0 s / 61 (median of 3) |
-| 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR suite of 49 cases (company A vs B, person X vs Y); live probe 41/41; 40 threats modeled (12 mitigated, 28 open and listed); rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
+| 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR suite of 49 cases (company A vs B, person X vs Y); live probe 41/41; 40 threats modeled (13 mitigated, 27 open and listed); passwords no longer logged; rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 
