@@ -32,7 +32,7 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.OK)
   async signIn(@Body(ValidationPipe) signInDto: SignInDto) {
-    this.logger.debug('SignIn: called', { signInDto });
+    this.logger.debug('SignIn: called');
     const result = await this.service.signIn(signInDto.email, signInDto.password);
     return result;
   }
@@ -42,7 +42,7 @@ export class AuthController {
   @Public()
   @HttpCode(HttpStatus.CREATED)
   async signUp(@Body(ValidationPipe) input: SignUpDto) {
-    this.logger.debug('SignUp: called', { input });
+    this.logger.debug('SignUp: called');
     await this.service.signUp(input);
   }
 
