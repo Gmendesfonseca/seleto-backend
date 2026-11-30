@@ -11,28 +11,28 @@ WAIT_SECONDS="${WAIT_SECONDS:-60}"
 
 failures=0
 
-# Retries until the deadline so the script also works right after `up -d` returns.
-fetch() {
-  local url=$1 deadline=$((SECONDS + WAIT_SECONDS)) body
-  until body=$(curl -fsS --max-time 5 "$url" 2>/dev/null); do
-    ((SECONDS >= deadline)) && return 1
-    sleep 2
-  done
-  printf '%s' "$body"
-}
-
+# Retries until the deadline: the stack may still be starting, and the email and the trace
+# arrive a few seconds after the seed (relay, queue, batched span export).
 check() {
   local label=$1 url=$2 pattern=${3:-}
-  local body
-  if ! body=$(fetch "$url"); then
-    echo "FAIL  $label  $url (no 2xx response)"
-    ((failures++))
-  elif [[ -n $pattern ]] && ! grep -q -- "$pattern" <<<"$body"; then
-    echo "FAIL  $label  $url (response lacks: $pattern)"
-    ((failures++))
-  else
-    echo "ok    $label  $url"
-  fi
+  local deadline=$((SECONDS + WAIT_SECONDS)) body reason
+  while true; do
+    if body=$(curl -fsS --max-time 5 "$url" 2>/dev/null); then
+      if [[ -z $pattern ]] || grep -q -- "$pattern" <<<"$body"; then
+        echo "ok    $label  $url"
+        return
+      fi
+      reason="response lacks: $pattern"
+    else
+      reason="no 2xx response"
+    fi
+    if ((SECONDS >= deadline)); then
+      echo "FAIL  $label  $url ($reason)"
+      ((failures++))
+      return
+    fi
+    sleep 2
+  done
 }
 
 check "Swagger UI" "$API/docs"
