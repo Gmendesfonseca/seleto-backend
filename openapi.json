@@ -2323,7 +2323,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/RankedCandidateMatchDto"
                   }
                 }
               }
@@ -4524,6 +4524,99 @@
       "Vacancy": {
         "type": "object",
         "properties": {}
+      },
+      "ScoreBreakdownDto": {
+        "type": "object",
+        "properties": {
+          "competence_match": {
+            "type": "number"
+          },
+          "experience_match": {
+            "type": "number"
+          },
+          "education_match": {
+            "type": "number"
+          },
+          "location_match": {
+            "type": "number"
+          },
+          "salary_match": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "competence_match",
+          "experience_match",
+          "education_match",
+          "location_match",
+          "salary_match"
+        ]
+      },
+      "RankedCandidateMatchDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "personId": {
+            "type": "string"
+          },
+          "vacancyId": {
+            "type": "string"
+          },
+          "matchScore": {
+            "type": "number"
+          },
+          "scoreBreakdown": {
+            "$ref": "#/components/schemas/ScoreBreakdownDto"
+          },
+          "matchedCompetencesCount": {
+            "type": "number"
+          },
+          "requiredCompetencesCount": {
+            "type": "number"
+          },
+          "totalCompetencesCount": {
+            "type": "number"
+          },
+          "calculatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "candidateName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the candidate; null when the person has no user record"
+          },
+          "vacancyTitle": {
+            "type": "string",
+            "nullable": true,
+            "description": "Title of the vacancy the match belongs to"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "vacancyId",
+          "matchScore",
+          "scoreBreakdown",
+          "matchedCompetencesCount",
+          "requiredCompetencesCount",
+          "totalCompetencesCount",
+          "calculatedAt",
+          "createdAt",
+          "updatedAt",
+          "candidateName",
+          "vacancyTitle"
+        ]
       },
       "CompetenceRequirementResponseDto": {
         "type": "object",

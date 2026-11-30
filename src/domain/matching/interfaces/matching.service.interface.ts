@@ -1,5 +1,5 @@
 import { Transaction } from 'sequelize';
-import { CandidateVacancyMatch } from './candidate-vacancy-match.interface';
+import { CandidateVacancyMatch, RankedCandidateMatch } from './candidate-vacancy-match.interface';
 
 export abstract class MatchingServiceInterface {
   abstract assertVacancyOwnedBy(vacancyId: string, companyId: string | null): Promise<void>;
@@ -11,6 +11,11 @@ export abstract class MatchingServiceInterface {
     minScore?: number,
     limit?: number,
   ): Promise<CandidateVacancyMatch[]>;
+  abstract findRankedMatchesForVacancy(
+    vacancyId: string,
+    minScore?: number,
+    limit?: number,
+  ): Promise<RankedCandidateMatch[]>;
   abstract findMatchesForPerson(
     personId: string,
     minScore?: number,

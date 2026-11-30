@@ -2,7 +2,10 @@ import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { MatchingServiceInterface } from './interfaces/matching.service.interface';
 import { CandidateVacancyMatchRepository } from './interfaces/candidate-vacancy-match.repository.interface';
-import { CandidateVacancyMatch } from './interfaces/candidate-vacancy-match.interface';
+import {
+  CandidateVacancyMatch,
+  RankedCandidateMatch,
+} from './interfaces/candidate-vacancy-match.interface';
 import { Person } from '../persons/person.model';
 import { Vacancy } from '../vacancies/vacancy.model';
 import { PersonCompetence } from '../persons/person-competence.model';
@@ -184,6 +187,31 @@ export class MatchingService implements MatchingServiceInterface {
       vacancyId,
       minScore: minScore ?? 0,
       limit,
+    });
+  }
+
+  async findRankedMatchesForVacancy(
+    vacancyId: string,
+    minScore?: number,
+    limit: number = 50,
+  ): Promise<RankedCandidateMatch[]> {
+    this.logger.debug('MatchingService.findRankedMatchesForVacancy: Called');
+    const matches = await this.repository.findAll({
+      vacancyId,
+      minScore: minScore ?? 0,
+      limit,
+      withNames: true,
+    });
+    return matches.map((match) => {
+      const { person, vacancy, ...plain } = match.toJSON() as CandidateVacancyMatch & {
+        person?: { user?: { name?: string } | null } | null;
+        vacancy?: { title?: string } | null;
+      };
+      return {
+        ...plain,
+        candidateName: person?.user?.name ?? null,
+        vacancyTitle: vacancy?.title ?? null,
+      };
     });
   }
 

@@ -4,7 +4,10 @@ import { Vacancy } from '../vacancy.model';
 import { PaginatedList } from 'src/shared/interfaces';
 import { DateTime } from 'luxon';
 import { VacancyStep } from '../vacancy-step.model';
-import { CandidateVacancyMatch } from '../../matching/interfaces/candidate-vacancy-match.interface';
+import {
+  CandidateVacancyMatch,
+  RankedCandidateMatch,
+} from '../../matching/interfaces/candidate-vacancy-match.interface';
 
 export class CreateVacancyResult {
   id: string;
@@ -49,7 +52,7 @@ export abstract class VacancyServiceInterface {
     companyId: string | null,
     minScore?: number,
     limit?: number,
-  ): Promise<CandidateVacancyMatch[]>;
+  ): Promise<RankedCandidateMatch[]>;
   abstract findBestCandidate(
     vacancyId: string,
     companyId: string | null,

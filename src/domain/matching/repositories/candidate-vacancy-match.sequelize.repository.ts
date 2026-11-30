@@ -3,6 +3,9 @@ import { InjectModel } from '@nestjs/sequelize';
 import { CandidateVacancyMatch } from '../candidate-vacancy-match.model';
 import { CandidateVacancyMatchRepository } from '../interfaces/candidate-vacancy-match.repository.interface';
 import { CandidateVacancyMatchFilters } from '../interfaces/candidate-vacancy-match.interface';
+import { Person } from '../../persons/person.model';
+import { User } from '../../users/user.model';
+import { Vacancy } from '../../vacancies/vacancy.model';
 import { WhereOptions, Op, Transaction } from 'sequelize';
 
 @Injectable()
@@ -49,6 +52,13 @@ export class CandidateVacancyMatchSequelizeRepository implements CandidateVacanc
       limit: filters?.limit,
       offset: filters?.offset,
       order: [['match_score', 'DESC']],
+      // Only the display name is joined: no email, phone or other personal data
+      include: filters?.withNames
+        ? [
+            { model: Person, attributes: ['id'], include: [{ model: User, attributes: ['name'] }] },
+            { model: Vacancy, attributes: ['id', 'title'] },
+          ]
+        : undefined,
     });
   }
 

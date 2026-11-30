@@ -13,7 +13,10 @@ import { VacancyRequirementRepository } from './interfaces/vacancy-requirement.r
 import { VacancyResponsibilityRepository } from './interfaces/vacancy-responsibility.repository.interface';
 import { VacancyStepRepository } from './interfaces/vacancy-step.repository.interface';
 import { MatchingService } from '../matching/matching.service';
-import { CandidateVacancyMatch } from '../matching/interfaces/candidate-vacancy-match.interface';
+import {
+  CandidateVacancyMatch,
+  RankedCandidateMatch,
+} from '../matching/interfaces/candidate-vacancy-match.interface';
 import { VacancyStep } from './vacancy-step.model';
 import { DateTime } from 'luxon';
 import { assertVacancyBelongsTo } from './vacancy-ownership';
@@ -167,10 +170,10 @@ export class VacancyService implements VacancyServiceInterface {
     companyId: string | null,
     minScore?: number,
     limit?: number,
-  ): Promise<CandidateVacancyMatch[]> {
+  ): Promise<RankedCandidateMatch[]> {
     this.logger.debug('VacancyService.findBestCandidates: Called');
     await assertVacancyBelongsTo(this.repository, vacancyId, companyId);
-    return this.matchingService.findMatchesForVacancy(vacancyId, minScore, limit);
+    return this.matchingService.findRankedMatchesForVacancy(vacancyId, minScore, limit);
   }
 
   async findBestCandidate(

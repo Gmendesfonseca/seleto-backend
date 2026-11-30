@@ -100,6 +100,7 @@ function buildService(vacancy: Record<string, unknown>) {
   const repository = {
     upsert: jest.fn(async (data: any) => data),
     bulkUpsert: jest.fn(async () => undefined),
+    findAll: jest.fn(async (): Promise<any[]> => []),
   };
 
   const service = new MatchingService(
@@ -220,5 +221,62 @@ describe('MatchingService.assertVacancyOwnedBy', () => {
     await expect(build(found).assertVacancyOwnedBy(vacancyId, companyId)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('MatchingService.findRankedMatchesForVacancy', () => {
+  const row = (id: string, name: string | null, title: string | null) => ({
+    id,
+    personId: `p-${id}`,
+    vacancyId,
+    matchScore: 80,
+    person: { id: `p-${id}`, user: name === null ? null : { name } },
+    vacancy: title === null ? null : { id: vacancyId, title },
+    toJSON() {
+      const { toJSON: _toJSON, ...plain } = this as any;
+      return plain;
+    },
+  });
+
+  it('adds the candidate name and vacancy title from a single repository read', async () => {
+    const { service, repository, personModel } = buildService(vacancies.senior_onsite);
+    repository.findAll.mockResolvedValue([
+      row('m1', 'Ana Souza', 'Backend Engineer'),
+      row('m2', 'Bruno Lima', 'Backend Engineer'),
+    ]);
+
+    const result = await service.findRankedMatchesForVacancy(vacancyId, 10, 5);
+
+    expect(repository.findAll).toHaveBeenCalledTimes(1);
+    expect(repository.findAll).toHaveBeenCalledWith({
+      vacancyId,
+      minScore: 10,
+      limit: 5,
+      withNames: true,
+    });
+    expect(personModel.findAll).not.toHaveBeenCalled();
+    expect(result.map((item) => item.candidateName)).toEqual(['Ana Souza', 'Bruno Lima']);
+    expect(result.every((item) => item.vacancyTitle === 'Backend Engineer')).toBe(true);
+  });
+
+  it('keeps the existing fields and leaks no joined person data', async () => {
+    const { service, repository } = buildService(vacancies.senior_onsite);
+    repository.findAll.mockResolvedValue([row('m1', 'Ana Souza', 'Backend Engineer')]);
+
+    const [item] = await service.findRankedMatchesForVacancy(vacancyId);
+
+    expect(item).toMatchObject({ id: 'm1', personId: 'p-m1', vacancyId, matchScore: 80 });
+    expect(item).not.toHaveProperty('person');
+    expect(item).not.toHaveProperty('vacancy');
+  });
+
+  it('answers null names when the joined records are missing', async () => {
+    const { service, repository } = buildService(vacancies.senior_onsite);
+    repository.findAll.mockResolvedValue([row('m1', null, null)]);
+
+    const [item] = await service.findRankedMatchesForVacancy(vacancyId);
+
+    expect(item.candidateName).toBeNull();
+    expect(item.vacancyTitle).toBeNull();
   });
 });
