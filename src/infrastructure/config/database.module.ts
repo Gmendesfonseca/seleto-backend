@@ -37,7 +37,7 @@ import { VacancyCompetenceRequirement } from 'src/domain/competences/vacancy-com
 import { OutboxEvent } from '../../domain/outbox/outbox-event.model';
 import { ProcessedEvent } from '../../domain/outbox/processed-event.model';
 
-const models = [
+export const models = [
   User,
   Company,
   Person,
