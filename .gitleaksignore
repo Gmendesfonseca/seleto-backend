@@ -3,3 +3,6 @@
 47819295ba6ceec90aa248831830b596f96a05fc:src/domain/auth/auth.service.spec.ts:generic-api-key:295
 47819295ba6ceec90aa248831830b596f96a05fc:src/domain/auth/auth.service.spec.ts:generic-api-key:315
 47819295ba6ceec90aa248831830b596f96a05fc:src/domain/auth/auth.service.spec.ts:generic-api-key:339
+# SES SMTP credentials committed in 2025 and revoked on 2026-11-30
+3396c65c58c3b360f149a7cab43819504ba93cdf:.env.example:generic-api-key:22
+3396c65c58c3b360f149a7cab43819504ba93cdf:.env.example:aws-access-token:21
