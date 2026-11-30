@@ -2,7 +2,11 @@
 
 Recruitment and selection platform (ATS) API. Companies open vacancies, define the hiring process as configurable steps, and rank applicants with a weighted candidate–vacancy match score.
 
-> 🇧🇷 **Resumo:** Seleto é o meu Trabalho de Graduação (TG, 2025): uma plataforma de recrutamento e seleção. Este repositório é o backend (NestJS). O frontend, feito com [Jonas Moura](https://github.com/jonasmouradev), está em [seleto-frontend](https://github.com/Gmendesfonseca/seleto-frontend). O projeto agora é a base de uma plataforma que evolui: cada migração (monólito → serviços, versões, bancos, nuvem) fica registrada abaixo, com ADR e métricas de antes e depois.
+- **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
+- **Tenant isolation:** a 49-case IDOR suite (company A vs B, person X vs Y) and a 40-threat model ([threat model](docs/security/threat-model.md)).
+- **Async with tracing:** status change → transactional outbox → queue → email, one Jaeger trace end to end.
+
+> GitHub Actions is paused on this repository for now, so the gates run locally: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run test:e2e`, `npm run openapi:check`, and `scripts/demo-smoke.sh` for the demo.
 
 ## Reviewer tour
 
@@ -14,7 +18,7 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 
 | Link | What to look at |
 |---|---|
-| [Swagger UI](http://localhost:15000/docs) | The OpenAPI contract (`openapi.json`, checked in CI). Get a token from `POST /auth/signin` with the demo login below, click Authorize and try `GET /vacancies/{id}/best-candidates` |
+| [Swagger UI](http://localhost:15000/docs) | The OpenAPI contract (`openapi.json`, checked by `npm run openapi:check`). Get a token from `POST /auth/signin` with the demo login below, click Authorize and try `GET /vacancies/{id}/best-candidates` |
 | [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host loading an Rsbuild remote. Open "Vacancy ranking" for the seeded vacancy |
 | [Mailpit](http://localhost:15025) | The email the candidate got when the seed moved Ana Ribeiro's application to "interview" |
 | [Jaeger](http://localhost:15686) | Service `seleto-backend`, operation `PUT`: one trace from the HTTP request through the outbox relay and the queue consumer to the SMTP send |
@@ -25,6 +29,8 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
 
 `scripts/demo-smoke.sh` curls every link above and fails on a non-2xx answer or a missing email or trace. Clean up with `docker compose -f compose.demo.yaml down -v`, which removes the containers and their data. Restarting Mailpit or Jaeger alone drops their in-memory data; `docker compose -f compose.demo.yaml run --rm seed` recreates it.
+
+> 🇧🇷 **Resumo:** Seleto é o meu Trabalho de Graduação (TG, 2025): uma plataforma de recrutamento e seleção. Este repositório é o backend (NestJS). O frontend, feito com [Jonas Moura](https://github.com/jonasmouradev), está em [seleto-frontend](https://github.com/Gmendesfonseca/seleto-frontend). O projeto agora é a base de uma plataforma que evolui: cada migração (monólito → serviços, versões, bancos, nuvem) fica registrada abaixo, com ADR e métricas de antes e depois.
 
 ## What it does
 
@@ -84,7 +90,7 @@ A modular NestJS monolith. Each business area under `src/domain/` (vacancies, st
 ## Running locally
 
 ```bash
-docker compose up -d      # postgres:5432, redis:6379, mongo:27017, api:5000
+docker compose up -d      # postgres:5432, redis:6379, mongo:27017 (not used yet), api:5000
 cp .env.example .env      # fill in local values
 npm ci
 npm run migrate
@@ -95,7 +101,7 @@ Tests:
 
 ```bash
 npm test                  # unit
-npm run test:e2e          # end-to-end (auth, users, companies, applications)
+npm run test:e2e          # end-to-end, every module plus the IDOR suite
 ```
 
 ## Async notifications
@@ -184,3 +190,7 @@ Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.
 ## Credits
 
 Backend by Gabriel Mendes Fonseca, with contributions from Jonas Moura. Frontend by Jonas Moura and Gabriel Mendes Fonseca.
+
+## License
+
+[MIT](LICENSE).
