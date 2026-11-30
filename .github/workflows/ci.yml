@@ -38,6 +38,26 @@ jobs:
       - name: OpenAPI spec is up to date
         run: npm run openapi:check
 
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3.1.2
+        with:
+          terraform_version: 1.9.8
+      - name: Format
+        run: terraform fmt -check -recursive infra
+      - name: Validate module
+        run: |
+          terraform -chdir=infra/modules/seleto init -backend=false -input=false
+          terraform -chdir=infra/modules/seleto validate
+      - name: Validate local environment
+        run: |
+          terraform -chdir=infra/envs/local init -backend=false -input=false
+          terraform -chdir=infra/envs/local validate
+      - name: Test (mock provider, no emulator)
+        run: terraform -chdir=infra/modules/seleto test
+
   secrets:
     runs-on: ubuntu-latest
     steps:
