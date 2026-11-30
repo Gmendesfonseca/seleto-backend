@@ -2202,6 +2202,30 @@
         ]
       }
     },
+    "/api/v1/vacancies/reorder": {
+      "put": {
+        "operationId": "VacancyController_reorderSteps",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VacancyStep"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vacancy"
+        ]
+      }
+    },
     "/api/v1/vacancies/{id}/publish": {
       "post": {
         "operationId": "VacancyController_publish",
@@ -2331,30 +2355,6 @@
               "application/json": {
                 "schema": {
                   "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Vacancy"
-        ]
-      }
-    },
-    "/api/v1/vacancies/reorder": {
-      "put": {
-        "operationId": "VacancyController_reorderSteps",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VacancyStep"
-                  }
                 }
               }
             }
@@ -3158,14 +3158,6 @@
       "get": {
         "operationId": "ProcessTemplateController_index",
         "parameters": [
-          {
-            "name": "companyId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "category",
             "required": true,
@@ -4442,6 +4434,10 @@
         "type": "object",
         "properties": {}
       },
+      "VacancyStep": {
+        "type": "object",
+        "properties": {}
+      },
       "UpdateVacancyDto": {
         "type": "object",
         "properties": {
@@ -4526,10 +4522,6 @@
         }
       },
       "Vacancy": {
-        "type": "object",
-        "properties": {}
-      },
-      "VacancyStep": {
         "type": "object",
         "properties": {}
       },

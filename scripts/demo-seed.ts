@@ -242,5 +242,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
+  if (error instanceof ApiError && error.status === 429)
+    console.error('Rate limited: start the API with RATE_LIMIT_AUTH_LIMIT=50 for seeding.');
   process.exit(1);
 });

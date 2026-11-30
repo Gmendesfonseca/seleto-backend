@@ -28,6 +28,9 @@ describe('Applications Controller - POST /applications (e2e)', () => {
     status: 'PENDING',
   };
 
+  const applicantUser = (applicantId = validApplicationData.applicantId) =>
+    authHelper.createTestUser({ type: 'PERSON', profileId: applicantId });
+
   const mockApplicationResponse = {
     id: faker.string.uuid(),
     ...validApplicationData,
@@ -76,7 +79,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
     it('should create application when authenticated', async () => {
       // Arrange
       mockApplicationService.create.mockResolvedValue(mockApplicationResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -119,7 +122,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
   describe('Validation Tests', () => {
     it('should validate required fields', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
       const incompleteData = {
         applicantId: faker.string.uuid(),
         // Missing vacancyId
@@ -139,7 +142,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
 
     it('should reject a non-string applicantId', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
       const invalidData = {
         ...validApplicationData,
         applicantId: 12345,
@@ -159,7 +162,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
 
     it('should reject a non-string vacancyId', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
       const invalidData = {
         ...validApplicationData,
         vacancyId: 12345,
@@ -179,7 +182,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
 
     it('should reject a non-string resume', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
       const invalidData = {
         ...validApplicationData,
         resume: 12345,
@@ -199,7 +202,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
 
     it('should reject a non-string coverLetter', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
       const invalidData = {
         ...validApplicationData,
         coverLetter: 12345,
@@ -222,7 +225,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
     it('should work with person user', async () => {
       // Arrange
       mockApplicationService.create.mockResolvedValue(mockApplicationResponse);
-      const personUser = authHelper.createPersonUser();
+      const personUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -236,21 +239,28 @@ describe('Applications Controller - POST /applications (e2e)', () => {
       expect(mockApplicationService.create).toHaveBeenCalled();
     });
 
-    it('should work with company user', async () => {
-      // Arrange
-      mockApplicationService.create.mockResolvedValue(mockApplicationResponse);
+    it('should answer 403 for a company user applying on someone behalf', async () => {
       const companyUser = authHelper.createCompanyUser();
 
-      // Act
       const { response } = await authHelper.authenticatedPost(
         '/applications',
         validApplicationData,
         companyUser,
       );
 
-      // Assert
-      expect(response.status).toBe(201);
-      expect(mockApplicationService.create).toHaveBeenCalled();
+      expect(response.status).toBe(403);
+      expect(mockApplicationService.create).not.toHaveBeenCalled();
+    });
+
+    it('should answer 403 when applicantId differs from the token profile', async () => {
+      const { response } = await authHelper.authenticatedPost(
+        '/applications',
+        validApplicationData,
+        applicantUser(faker.string.uuid()),
+      );
+
+      expect(response.status).toBe(403);
+      expect(mockApplicationService.create).not.toHaveBeenCalled();
     });
   });
 
@@ -259,7 +269,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
       // Arrange
       const conflictError = new ConflictException('Application already exists');
       mockApplicationService.create.mockRejectedValue(conflictError);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -276,7 +286,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
       // Arrange
       const notFoundError = new NotFoundException('Vacancy not found');
       mockApplicationService.create.mockRejectedValue(notFoundError);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -292,7 +302,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
     it('should handle generic service errors', async () => {
       // Arrange
       mockApplicationService.create.mockRejectedValue(new Error('Database error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -317,7 +327,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
         ...mockApplicationResponse,
         ...minimalData,
       });
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser(minimalData.applicantId);
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -341,7 +351,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
         ...mockApplicationResponse,
         ...fullData,
       });
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost('/applications', fullData, testUser);
@@ -357,7 +367,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
       // Arrange
       const validStatuses = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'];
       mockApplicationService.create.mockResolvedValue(mockApplicationResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act & Assert
       for (const status of validStatuses) {
@@ -374,7 +384,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
     it('should return created application with correct structure', async () => {
       // Arrange
       mockApplicationService.create.mockResolvedValue(mockApplicationResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -406,7 +416,7 @@ describe('Applications Controller - POST /applications (e2e)', () => {
         coverLetter: dataWithCoverLetter.coverLetter,
       };
       mockApplicationService.create.mockResolvedValue(responseWithCoverLetter);
-      const testUser = authHelper.createTestUser();
+      const testUser = applicantUser();
 
       // Act
       const { response } = await authHelper.authenticatedPost(

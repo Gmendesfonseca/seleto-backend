@@ -7,9 +7,10 @@ import { ApplicationSequelizeRepository } from './repositories/application.seque
 import { ApplicationRepository } from './repositories/application.repository.interface';
 import { ApplicationServiceInterface } from './interfaces/application.service.interface';
 import { MatchingModule } from '../matching/matching.module';
+import { OutboxModule } from '../outbox/outbox.module';
 
 @Module({
-  imports: [SequelizeModule.forFeature([Application]), MatchingModule],
+  imports: [SequelizeModule.forFeature([Application]), MatchingModule, OutboxModule],
   controllers: [ApplicationController, ApplicantController],
   providers: [
     {

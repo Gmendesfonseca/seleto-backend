@@ -13,6 +13,7 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { CompetenceServiceInterface } from './interfaces/competence.service.interface';
@@ -22,6 +23,7 @@ import {
   CreateCompetenceDto,
   UpdateCompetenceDto,
 } from './dto/competence.dto';
+import { CompanyAccountGuard } from '../../shared/guards/company-account.guard';
 
 @Controller('competences')
 export class CompetenceController {
@@ -46,6 +48,7 @@ export class CompetenceController {
   }
 
   @Post()
+  @UseGuards(CompanyAccountGuard)
   @HttpCode(HttpStatus.CREATED)
   public async store(
     @Body() dto: CreateCompetenceDto,
@@ -58,6 +61,7 @@ export class CompetenceController {
   }
 
   @Put(':id')
+  @UseGuards(CompanyAccountGuard)
   public async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCompetenceDto,
@@ -67,6 +71,7 @@ export class CompetenceController {
   }
 
   @Delete(':id')
+  @UseGuards(CompanyAccountGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
   public async destroy(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     this.logger.debug('Destroy: called', { id });

@@ -11,6 +11,8 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { VacancyTemplateServiceInterface } from './interfaces/vacancy-template.service.interface';
 import {
@@ -18,7 +20,7 @@ import {
   UpdateVacancyTemplateDto,
   VacancyTemplateQueryDto,
 } from './dto/vacancy-template.dto';
-import { RequestWithCompany } from 'src/shared/middlewares/company-context.middleware';
+import { Request } from 'express';
 
 @Controller('vacancy-templates')
 export class VacancyTemplateController {
@@ -26,55 +28,79 @@ export class VacancyTemplateController {
 
   constructor(private readonly service: VacancyTemplateServiceInterface) {}
 
+  // A template of another company answers 404 so its existence is not disclosed.
+  private async assertOwned(id: string, req: Request): Promise<void> {
+    const template = await this.service.findOne(id);
+    if (!template || !req.companyId || template.company_id !== req.companyId) {
+      throw new NotFoundException('Vacancy template not found');
+    }
+  }
+
+  private assertOwnCompany(companyId: string, req: Request): void {
+    if (!req.companyId || companyId !== req.companyId) {
+      throw new NotFoundException('Vacancy template not found');
+    }
+  }
+
   @Get()
-  async index(@Query() filters: VacancyTemplateQueryDto, @Req() request: RequestWithCompany) {
+  async index(@Query() filters: VacancyTemplateQueryDto, @Req() request: Request) {
     this.logger.debug('Index: Called', { filters });
     return this.service.findAll({ ...filters, companyId: request.companyId });
   }
 
   @Get(':id')
-  async show(@Param('id') id: string) {
+  async show(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Show: Called', { id });
+    await this.assertOwned(id, req);
     return this.service.findOne(id);
   }
 
   @Post()
-  async store(@Body() dto: CreateVacancyTemplateDto) {
+  async store(@Body() dto: CreateVacancyTemplateDto, @Req() req: Request) {
     this.logger.debug('Store: Called', { dto });
-    return this.service.create(dto);
+    if (!req.companyId) {
+      throw new ForbiddenException('Only company accounts can create vacancy templates');
+    }
+    return this.service.create({ ...dto, companyId: req.companyId });
   }
 
   @Put(':id')
   async update(
     @Param('id') id: string,
     @Body() updateVacancyTemplateDto: UpdateVacancyTemplateDto,
+    @Req() req: Request,
   ) {
     this.logger.debug('Update: Called', { id, updateVacancyTemplateDto });
+    await this.assertOwned(id, req);
     return this.service.update(id, updateVacancyTemplateDto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async destroy(@Param('id') id: string) {
+  async destroy(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Destroy: Called', { id });
+    await this.assertOwned(id, req);
     await this.service.remove(id);
   }
 
   @Get('company/:companyId')
-  async showByCompany(@Param('companyId') companyId: string) {
+  async showByCompany(@Param('companyId') companyId: string, @Req() req: Request) {
     this.logger.debug('ShowByCompany: Called', { companyId });
+    this.assertOwnCompany(companyId, req);
     return this.service.findByCompany(companyId);
   }
 
   @Get('company/:companyId/default')
-  async showDefault(@Param('companyId') companyId: string) {
+  async showDefault(@Param('companyId') companyId: string, @Req() req: Request) {
     this.logger.debug('ShowDefault: Called', { companyId });
+    this.assertOwnCompany(companyId, req);
     return this.service.findDefault(companyId);
   }
 
   @Put(':id/set-default')
-  async setAsDefault(@Param('id') id: string) {
+  async setAsDefault(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('SetAsDefault: Called', { id });
+    await this.assertOwned(id, req);
     return this.service.setAsDefault(id);
   }
 }

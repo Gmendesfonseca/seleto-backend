@@ -13,7 +13,6 @@ import {
   createMockServices,
 } from '../../helpers/auth-helper';
 import { authGuardProvider } from '../../helpers/auth-guard.provider';
-import { CompanyContextMiddleware } from '../../../src/shared/middlewares/company-context.middleware';
 import { ProcessTemplateController } from '../../../src/domain/templates/process-template.controller';
 import { ProcessTemplateServiceInterface as ProcessTemplateService } from '../../../src/domain/templates/interfaces/process-template.service.interface';
 
@@ -84,8 +83,6 @@ describe('Process Templates Controller (e2e) - Authorized Routes', () => {
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(new ValidationPipe());
-    const companyContext = new CompanyContextMiddleware();
-    app.use(companyContext.use.bind(companyContext));
     await app.init();
 
     authHelper = new AuthHelper(app);
@@ -121,15 +118,15 @@ describe('Process Templates Controller (e2e) - Authorized Routes', () => {
       });
     });
 
-    it('should handle query parameters when authenticated', async () => {
+    it('should handle query parameters and scope to the token company, ignoring the query one', async () => {
       // Arrange
       mockProcessTemplateService.findAll.mockResolvedValue(mockProcessTemplatesListResponse);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(
-        `/process-templates?companyId=${companyId}&category=interview&isDefault=false&search=senior&limit=20&offset=5`,
+        `/process-templates?companyId=${faker.string.uuid()}&category=interview&isDefault=false&search=senior&limit=20&offset=5`,
         testUser,
       );
 
@@ -293,7 +290,7 @@ describe('Process Templates Controller (e2e) - Authorized Routes', () => {
     it('should create process template when authenticated', async () => {
       // Arrange
       mockProcessTemplateService.create.mockResolvedValue(mockProcessTemplate);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(createTemplateDto.companyId);
 
       // Act
       const { request: req } = authHelper.authenticatedRequest(
@@ -301,9 +298,7 @@ describe('Process Templates Controller (e2e) - Authorized Routes', () => {
         '/process-templates',
         testUser,
       );
-      const response = await req
-        .set('companyid', createTemplateDto.companyId)
-        .send(createTemplateDto);
+      const response = await req.send(createTemplateDto);
 
       // Assert
       expect(response.status).toBe(201);

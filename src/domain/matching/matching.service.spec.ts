@@ -202,3 +202,23 @@ describe('MatchingService.recalculateForVacancy', () => {
     },
   );
 });
+
+describe('MatchingService.assertVacancyOwnedBy', () => {
+  const build = (found: { company_id: string } | null) => buildService(found as never).service;
+
+  it('accepts the owner company', async () => {
+    await expect(
+      build({ company_id: 'company-a' }).assertVacancyOwnedBy(vacancyId, 'company-a'),
+    ).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['another company', { company_id: 'company-a' }, 'company-b'],
+    ['a missing vacancy', null, 'company-a'],
+    ['a caller without company', { company_id: 'company-a' }, null],
+  ])('answers 404 for %s', async (_name, found, companyId) => {
+    await expect(build(found).assertVacancyOwnedBy(vacancyId, companyId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});

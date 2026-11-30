@@ -13,4 +13,6 @@ export abstract class PersonCompetenceRepository {
   abstract findOne(id: string): Promise<PersonCompetence | null>;
   abstract update(id: string, dto: UpdatePersonCompetenceDto): Promise<PersonCompetence>;
   abstract delete(id: string): Promise<void>;
+  // Returns how many rows were removed; 0 when the person does not hold the competence.
+  abstract deleteForPerson(personId: string, competenceId: string): Promise<number>;
 }

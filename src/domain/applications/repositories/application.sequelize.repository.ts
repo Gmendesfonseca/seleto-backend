@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Application } from '../application.model';
-import { ApplicationRepository } from './application.repository.interface';
+import { ApplicationRepository, NotificationContact } from './application.repository.interface';
 import { CreateApplicationDto } from '../dto/create.dto';
 import { UpdateApplicationDto } from '../dto/update.dto';
 import { ApplicationFilters } from '../interfaces/application.interface';
 import { Vacancy } from '../../vacancies/vacancy.model';
-import { Op, WhereOptions } from 'sequelize';
+import { Op, Transaction, WhereOptions } from 'sequelize';
 import { Person } from 'src/domain/persons/person.model';
 import { User } from 'src/domain/users/user.model';
 import { Phone } from 'src/domain/phones';
@@ -148,9 +148,13 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
     } as Application);
   }
 
-  async update(id: string, updateApplicationDto: UpdateApplicationDto): Promise<Application> {
+  async update(
+    id: string,
+    updateApplicationDto: UpdateApplicationDto,
+    transaction?: Transaction,
+  ): Promise<Application> {
     this.logger.debug('ApplicationSequelizeRepository.update: Called');
-    const application = await this.model.findByPk(id);
+    const application = await this.model.findByPk(id, { transaction });
     if (!application) {
       throw new Error('Application not found');
     }
@@ -166,8 +170,34 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
       updateData.cover_letter = updateApplicationDto.coverLetter;
     }
 
-    await application.update(updateData);
+    await application.update(updateData, { transaction });
     return application;
+  }
+
+  async findNotificationContact(
+    id: string,
+    transaction?: Transaction,
+  ): Promise<NotificationContact | null> {
+    const application = await this.model.findByPk(id, {
+      transaction,
+      include: [
+        {
+          model: Person,
+          attributes: ['id'],
+          include: [{ model: User, attributes: ['email', 'name'] }],
+        },
+        { model: Vacancy, attributes: ['id', 'title'] },
+      ],
+    });
+    const loaded = application as unknown as {
+      applicant?: { user?: { email?: string; name?: string } };
+      vacancy?: { title?: string };
+    } | null;
+    const user = loaded?.applicant?.user;
+    if (!user?.email) {
+      return null;
+    }
+    return { email: user.email, name: user.name ?? '', vacancyTitle: loaded?.vacancy?.title ?? '' };
   }
 
   async delete(id: string): Promise<void> {

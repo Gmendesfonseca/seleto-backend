@@ -17,7 +17,7 @@ import {
 } from '@nestjs/common';
 import { ProcessTemplateServiceInterface } from './interfaces/process-template.service.interface';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
-import { RequestWithCompany } from 'src/shared/middlewares/company-context.middleware';
+import { Request } from 'express';
 
 @Controller('process-templates')
 export class ProcessTemplateController {
@@ -28,8 +28,7 @@ export class ProcessTemplateController {
   @Get()
   @Authorized()
   async index(
-    @Req() request: RequestWithCompany,
-    @Query('companyId') companyId?: string,
+    @Req() request: Request,
     @Query('category') category?: string,
     @Query('isDefault', new ParseBoolPipe({ optional: true })) isDefault?: boolean,
     @Query('search') search?: string,
@@ -37,7 +36,6 @@ export class ProcessTemplateController {
     @Query('offset', new DefaultValuePipe(0), ParseIntPipe) offset?: number,
   ) {
     this.logger.debug('Index: Called', {
-      companyId,
       category,
       isDefault,
       search,
@@ -45,7 +43,7 @@ export class ProcessTemplateController {
       offset,
     });
     return this.service.findAll({
-      companyId: companyId ?? request.companyId,
+      companyId: request.companyId,
       category,
       isDefault,
       search,
@@ -70,7 +68,7 @@ export class ProcessTemplateController {
 
   @Post()
   @Authorized()
-  async store(@Body() createTemplateDto: any, @Req() request: RequestWithCompany) {
+  async store(@Body() createTemplateDto: any, @Req() request: Request) {
     this.logger.debug('Store: Called', { createTemplateDto });
     return this.service.create({ ...createTemplateDto, companyId: request.companyId });
   }

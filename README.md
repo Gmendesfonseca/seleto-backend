@@ -39,7 +39,7 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 
 ## Try it
 
-With the API running on the default port 5000:
+With the API running on the default port 5000, started with `RATE_LIMIT_AUTH_LIMIT=50` (the seed signs in six accounts, and auth routes allow 5 requests per minute per IP by default):
 
 ```bash
 DEMO_PASSWORD=choose-a-password API_URL=http://127.0.0.1:5000/api/v1 npm run demo:seed
@@ -55,7 +55,7 @@ A modular NestJS monolith. Each business area under `src/domain/` (vacancies, st
 |---|---|
 | Runtime | Node.js, NestJS 11 (SWC builder) |
 | Relational data | PostgreSQL 15 via Sequelize, versioned migrations in `migrations/` |
-| Cache / queue | Redis 7; Bull module wired but no queue consumers yet |
+| Cache / queue | Redis 7; BullMQ queue consumed by the candidate notification worker (see Async notifications) |
 | Protection | Global rate limiting (Nest throttler guard), guard-based authorization |
 | Ops | Health check module, Docker Compose for local stack |
 
@@ -76,21 +76,62 @@ npm test                  # unit
 npm run test:e2e          # end-to-end (auth, users, companies, applications)
 ```
 
+## Async notifications
+
+When a company moves an application to another status (the candidate's step in the process), the candidate gets an email. The change and the event are written in one database transaction (transactional outbox); a relay publishes the event to a BullMQ queue and a consumer sends the email. The consumer is idempotent, so retries and duplicate deliveries send one email. See [ADR 0003](docs/adr/0003-transactional-outbox.md).
+
+```mermaid
+sequenceDiagram
+    participant C as Company (HTTP)
+    participant A as API
+    participant DB as Postgres
+    participant R as Outbox relay
+    participant Q as BullMQ (Redis)
+    participant W as Consumer
+    participant M as SMTP (Mailpit)
+    C->>A: PUT /applications/:id {status}
+    A->>DB: BEGIN; UPDATE applications; INSERT outbox_events (+traceparent); COMMIT
+    loop every second
+        R->>DB: SELECT unpublished FOR UPDATE SKIP LOCKED
+        R->>Q: add job (jobId = outbox id, traceparent)
+        R->>DB: mark published_at
+    end
+    Q->>W: job
+    W->>DB: BEGIN; claim processed_events(outbox_id)
+    W->>M: send email
+    W->>DB: COMMIT
+```
+
+Run it locally (all optional services are local-only):
+
+```bash
+docker run -d --name seleto-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.21.8
+docker run -d --name seleto-jaeger -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one:1.62.0
+# SMTP_HOST=localhost SMTP_PORT=1025 SMTP_SECURE=false (empty credentials) and
+# OTEL_TRACING_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 in .env, then:
+npm run migrate && npm run start:dev
+```
+
+Move a status, then open Mailpit at http://localhost:8025 for the email and Jaeger at http://localhost:16686 for the trace. Tracing is off unless `OTEL_TRACING_ENABLED=true`, and the relay can be turned off with `OUTBOX_RELAY_ENABLED=false`.
+
+One request is one trace across the queue: HTTP request, database transaction, relay, job, consumer, SMTP. The trace context is stored in the outbox row and the job payload.
+
+![A single Jaeger trace from the PUT request through the relay and the consumer to the SMTP send](docs/img/async-notifications-jaeger-trace.png)
+
 ## Known gaps (tracked for the next milestone)
 
-- `DELETE /persons/:id/competences/:competenceId` has no ownership check.
-- Who may create global competences is undefined: any authenticated user can.
-- `GET /competences` is not paginated.
-- A concurrent duplicate competence name returns 500 instead of 409.
+The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
+
+- **Auth tokens:** a refresh token is accepted as an access token, refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
+- **Ownership not yet enforced** on users, companies, persons (`GET`), applications by id, steps, process templates, phones, addresses, recruitment, `POST /matching/recalculate/:matchId`, and dashboard aggregates for person tokens.
 - Signup with a duplicate CNPJ returns 500 instead of 409, and signup is not transactional (it can leave an orphan user).
-- `POST /applications` trusts `applicantId` from the body.
-- `GET /vacancies/:id/best-candidates` and `GET /vacancies/:id` are not tenant-scoped.
-- `CompanyContextMiddleware` trusts a request header for the company.
 - `/health` requires auth.
 - The permission, role and vacancy-template models declare `created_at`/`updated_at` columns, which causes notNull errors on insert.
-- A global rate limit of 60 requests per minute per IP applies to authenticated users too.
-- Match scores are not recomputed when a candidate's competences change (only when a vacancy's requirements change).
+- The rate limiter keeps counters in memory, so several instances don't share a budget.
+- `GET /competences` is not paginated, and a concurrent duplicate competence name returns 500 instead of 409.
+- Match scores are not recomputed when a candidate's competences change, and the recompute on requirement change runs synchronously.
 - The education score reads a `degree_type` field that formations don't have, so it is 75 with any formation and 60 without.
+- The OpenAPI document marks `minScore` on best-candidates as required, but it is optional.
 
 ## Known gaps (v1 baseline)
 
@@ -111,6 +152,8 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Green baseline: typecheck, lint, unit and e2e fixed; CI workflow added | SWC builds skipped type checking, so errors piled up unseen | 183 type errors → 0; unit 8/9 suites failing → 22/22 (174 tests); e2e 25/25 suites failing → 24/24 (556 tests) |
 | 2026-11 | OpenAPI contract, global competences, person-competence endpoint, vacancy applications/stats endpoints, demo seed | Matching needed real competence data and a documented, CI-checked API to be demonstrable | no contract → `openapi.json` checked in CI by `openapi:check`; `npm run demo:seed` builds a ranked demo vacancy |
 | 2026-11 | Performance harness (1M applications, k6) and batched match recompute on requirement change | The ranking read was already fast (one indexed query, p95 ~3–5 ms); the real gap was stale scores after requirements changed. See `perf/` and ADR 0001 | Recompute for 10,000 applicants: naive 31.4 s / 40,010 SQL statements → batched 4.0 s / 61 (median of 3) |
+| 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR suite of 49 cases (company A vs B, person X vs Y); live probe 41/41; 40 threats modeled (13 mitigated, 27 open and listed); passwords no longer logged; rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
+| 2026-11 | Async notifications: transactional outbox, BullMQ relay and idempotent email consumer, OpenTelemetry trace across the queue | A status change could not notify the candidate without risking a lost or phantom email (publish-after-commit has a dual-write gap). See ADR 0003 | no notifications → email to the candidate on every status change, written in the same transaction as the change; a failed send is retried and a duplicate delivery sends one email; one Jaeger trace of 18 spans from HTTP to SMTP |
 | 2026-11 | Terraform for the whole stack (VPC, ALB, ECS Fargate, RDS, ElastiCache, SQS, ECR), applied against a local AWS emulator, with `terraform test` and a cost estimate. See `infra/` and ADR 0002 | The infrastructure only existed in prose, and the project allows no real cloud spend or credentials | no infra code → 1 module + 1 local env; 17 plan-time tests with a mock provider; full apply and destroy on Floci; real-deployment estimate about $102/month |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).

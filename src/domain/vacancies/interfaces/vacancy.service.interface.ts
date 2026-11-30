@@ -32,18 +32,31 @@ export class CreateVacancyResult {
 export abstract class VacancyServiceInterface {
   abstract create(createVacancyDto: CreateVacancyDto): Promise<CreateVacancyResult>;
   abstract findAll(filters?: VacancyFilters): Promise<PaginatedList<Vacancy>>;
-  abstract findOne(id: string): Promise<Vacancy | null>;
-  abstract update(id: string, updateVacancyDto: UpdateVacancyDto): Promise<Vacancy>;
-  abstract remove(id: string): Promise<void>;
+  abstract findOne(id: string, companyId: string | null): Promise<Vacancy | null>;
+  abstract findPublishedOne(id: string): Promise<Vacancy>;
+  abstract update(
+    id: string,
+    companyId: string | null,
+    updateVacancyDto: UpdateVacancyDto,
+  ): Promise<Vacancy>;
+  abstract remove(id: string, companyId: string | null): Promise<void>;
   abstract findByCompany(companyId: string): Promise<Vacancy[]>;
   abstract findPublished(): Promise<PaginatedList<Vacancy>>;
-  abstract publishVacancy(id: string): Promise<Vacancy>;
-  abstract closeVacancy(id: string): Promise<Vacancy>;
+  abstract publishVacancy(id: string, companyId: string | null): Promise<Vacancy>;
+  abstract closeVacancy(id: string, companyId: string | null): Promise<Vacancy>;
   abstract findBestCandidates(
     vacancyId: string,
+    companyId: string | null,
     minScore?: number,
     limit?: number,
   ): Promise<CandidateVacancyMatch[]>;
-  abstract findBestCandidate(vacancyId: string): Promise<CandidateVacancyMatch | null>;
-  abstract reorderSteps(vacancyId: string, stepIds: string[]): Promise<VacancyStep[]>;
+  abstract findBestCandidate(
+    vacancyId: string,
+    companyId: string | null,
+  ): Promise<CandidateVacancyMatch | null>;
+  abstract reorderSteps(
+    vacancyId: string,
+    companyId: string | null,
+    stepIds: string[],
+  ): Promise<VacancyStep[]>;
 }

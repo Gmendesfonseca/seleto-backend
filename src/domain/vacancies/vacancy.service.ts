@@ -16,6 +16,7 @@ import { MatchingService } from '../matching/matching.service';
 import { CandidateVacancyMatch } from '../matching/interfaces/candidate-vacancy-match.interface';
 import { VacancyStep } from './vacancy-step.model';
 import { DateTime } from 'luxon';
+import { assertVacancyBelongsTo } from './vacancy-ownership';
 
 @Injectable()
 export class VacancyService implements VacancyServiceInterface {
@@ -30,9 +31,19 @@ export class VacancyService implements VacancyServiceInterface {
     private readonly matchingService: MatchingService,
   ) {}
 
-  async findOne(id: string): Promise<Vacancy | null> {
+  async findOne(id: string, companyId: string | null): Promise<Vacancy | null> {
     this.logger.debug('VacancyService.findOne: Called');
+    await assertVacancyBelongsTo(this.repository, id, companyId);
     return this.repository.findOne(id);
+  }
+
+  async findPublishedOne(id: string): Promise<Vacancy> {
+    this.logger.debug('VacancyService.findPublishedOne: Called');
+    const vacancy = await this.repository.findOne(id);
+    if (!vacancy || vacancy.status !== VacancyStatus.PUBLISHED) {
+      throw new NotFoundException('Vacancy not found');
+    }
+    return vacancy;
   }
 
   async findAll(filters?: VacancyFilters): Promise<PaginatedList<Vacancy>> {
@@ -97,8 +108,13 @@ export class VacancyService implements VacancyServiceInterface {
     };
   }
 
-  async update(id: string, updateVacancyDto: UpdateVacancyDto): Promise<Vacancy> {
+  async update(
+    id: string,
+    companyId: string | null,
+    updateVacancyDto: UpdateVacancyDto,
+  ): Promise<Vacancy> {
     this.logger.debug('VacancyService.update: Called');
+    await assertVacancyBelongsTo(this.repository, id, companyId);
     const vacancy = await this.repository.findOne(id);
     if (!vacancy) {
       throw new NotFoundException(`Vacancy with id ${id} not found`);
@@ -106,8 +122,9 @@ export class VacancyService implements VacancyServiceInterface {
     return this.repository.update(id, updateVacancyDto);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, companyId: string | null): Promise<void> {
     this.logger.debug('VacancyService.remove: Called');
+    await assertVacancyBelongsTo(this.repository, id, companyId);
     const vacancy = await this.repository.findOne(id);
     if (!vacancy) {
       throw new NotFoundException(`Vacancy with id ${id} not found`);
@@ -129,32 +146,49 @@ export class VacancyService implements VacancyServiceInterface {
     };
   }
 
-  async publishVacancy(id: string): Promise<Vacancy> {
+  async publishVacancy(id: string, companyId: string | null): Promise<Vacancy> {
     this.logger.debug('VacancyService.publishVacancy: Called');
-    return this.update(id, { status: VacancyStatus.PUBLISHED, publicationDate: DateTime.now() });
+    return this.update(id, companyId, {
+      status: VacancyStatus.PUBLISHED,
+      publicationDate: DateTime.now(),
+    });
   }
 
-  async closeVacancy(id: string): Promise<Vacancy> {
+  async closeVacancy(id: string, companyId: string | null): Promise<Vacancy> {
     this.logger.debug('VacancyService.closeVacancy: Called');
-    return this.update(id, { status: VacancyStatus.CLOSED, expirationDate: DateTime.now() });
+    return this.update(id, companyId, {
+      status: VacancyStatus.CLOSED,
+      expirationDate: DateTime.now(),
+    });
   }
 
   async findBestCandidates(
     vacancyId: string,
+    companyId: string | null,
     minScore?: number,
     limit?: number,
   ): Promise<CandidateVacancyMatch[]> {
     this.logger.debug('VacancyService.findBestCandidates: Called');
+    await assertVacancyBelongsTo(this.repository, vacancyId, companyId);
     return this.matchingService.findMatchesForVacancy(vacancyId, minScore, limit);
   }
 
-  async findBestCandidate(vacancyId: string): Promise<CandidateVacancyMatch | null> {
+  async findBestCandidate(
+    vacancyId: string,
+    companyId: string | null,
+  ): Promise<CandidateVacancyMatch | null> {
     this.logger.debug('VacancyService.getBestCandidate: Called');
+    await assertVacancyBelongsTo(this.repository, vacancyId, companyId);
     return this.matchingService.getBestMatchForVacancy(vacancyId);
   }
 
-  async reorderSteps(vacancyId: string, stepIds: string[]): Promise<VacancyStep[]> {
+  async reorderSteps(
+    vacancyId: string,
+    companyId: string | null,
+    stepIds: string[],
+  ): Promise<VacancyStep[]> {
     this.logger.debug('VacancyService.reorderSteps: Called');
+    await assertVacancyBelongsTo(this.repository, vacancyId, companyId);
     const steps = await this.stepRepository.findByVacancyId(vacancyId);
     const stepMap = new Map(steps.map((step) => [step.stepId, step]));
 

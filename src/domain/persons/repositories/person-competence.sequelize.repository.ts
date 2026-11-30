@@ -82,4 +82,9 @@ export class PersonCompetenceSequelizeRepository implements PersonCompetenceRepo
     }
     await competence.destroy();
   }
+
+  async deleteForPerson(personId: string, competenceId: string): Promise<number> {
+    this.logger.debug('PersonCompetenceSequelizeRepository.deleteForPerson: Called');
+    return this.model.destroy({ where: { person_id: personId, competence_id: competenceId } });
+  }
 }

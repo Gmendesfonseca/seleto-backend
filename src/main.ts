@@ -1,3 +1,4 @@
+import './tracing';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { LogLevel, ConsoleLogger, ValidationPipe } from '@nestjs/common';
