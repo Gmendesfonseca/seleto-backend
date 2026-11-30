@@ -4,6 +4,28 @@ Recruitment and selection platform (ATS) API. Companies open vacancies, define t
 
 > 🇧🇷 **Resumo:** Seleto é o meu Trabalho de Graduação (TG, 2025): uma plataforma de recrutamento e seleção. Este repositório é o backend (NestJS). O frontend, feito com [Jonas Moura](https://github.com/jonasmouradev), está em [seleto-frontend](https://github.com/Gmendesfonseca/seleto-frontend). O projeto agora é a base de uma plataforma que evolui: cada migração (monólito → serviços, versões, bancos, nuvem) fica registrada abaixo, com ADR e métricas de antes e depois.
 
+## Reviewer tour
+
+```bash
+docker compose -f compose.demo.yaml up -d --build
+```
+
+About 2 minutes on a warm machine (it builds the API and the ranking UI, then migrates and seeds). Needs Docker with Compose v2 and no other setup; everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server. The stack is separate from the dev `compose.yaml`.
+
+| Link | What to look at |
+|---|---|
+| [Swagger UI](http://localhost:15000/docs) | The OpenAPI contract (`openapi.json`, checked in CI). Get a token from `POST /auth/signin` with the demo login below, click Authorize and try `GET /vacancies/{id}/best-candidates` |
+| [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host loading an Rsbuild remote. Open "Vacancy ranking" for the seeded vacancy |
+| [Mailpit](http://localhost:15025) | The email the candidate got when the seed moved Ana Ribeiro's application to "interview" |
+| [Jaeger](http://localhost:15686) | Service `seleto-backend`, operation `PUT`: one trace from the HTTP request through the outbox relay and the queue consumer to the SMTP send |
+| [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
+| [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
+| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox |
+
+Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
+
+`scripts/demo-smoke.sh` curls every link above and fails on a non-2xx answer or a missing email or trace. Clean up with `docker compose -f compose.demo.yaml down -v`, which removes the containers and their data. Restarting Mailpit or Jaeger alone drops their in-memory data; `docker compose -f compose.demo.yaml run --rm seed` recreates it.
+
 ## What it does
 
 - **Vacancies and hiring steps.** Recruiters define a vacancy, its requirements, benefits and responsible people, and build the process from reusable steps and vacancy templates.
@@ -45,7 +67,7 @@ With the API running on the default port 5000, started with `RATE_LIMIT_AUTH_LIM
 DEMO_PASSWORD=choose-a-password API_URL=http://127.0.0.1:5000/api/v1 npm run demo:seed
 ```
 
-The script uses only public endpoints. It creates (or reuses) a demo company account, six global competences, and a "Senior Backend Engineer" vacancy with five weighted competence requirements. It then registers five candidate accounts with different skill levels, has each one apply, and prints the vacancy's ranking from `best-candidates`. Re-running it tolerates existing accounts and competences but creates a new vacancy each time.
+The script uses only public endpoints. It creates (or reuses) a demo company account, six global competences, and a "Senior Backend Engineer" vacancy with five weighted competence requirements. It then registers five candidate accounts with different skill levels, has each one apply, moves the first application to "interview" (which queues the notification email) and prints the vacancy's ranking from `best-candidates`. Re-running it tolerates existing accounts and competences but creates a new vacancy each time.
 
 ## Architecture
 
@@ -155,6 +177,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR suite of 49 cases (company A vs B, person X vs Y); live probe 41/41; 40 threats modeled (13 mitigated, 27 open and listed); passwords no longer logged; rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
 | 2026-11 | Async notifications: transactional outbox, BullMQ relay and idempotent email consumer, OpenTelemetry trace across the queue | A status change could not notify the candidate without risking a lost or phantom email (publish-after-commit has a dual-write gap). See ADR 0003 | no notifications → email to the candidate on every status change, written in the same transaction as the change; a failed send is retried and a duplicate delivery sends one email; one Jaeger trace of 18 spans from HTTP to SMTP |
 | 2026-11 | Terraform for the whole stack (VPC, ALB, ECS Fargate, RDS, ElastiCache, SQS, ECR), applied against a local AWS emulator, with `terraform test` and a cost estimate. See `infra/` and ADR 0002 | The infrastructure only existed in prose, and the project allows no real cloud spend or credentials | no infra code → 1 module + 1 local env; 17 plan-time tests with a mock provider; full apply and destroy on Floci; real-deployment estimate about $102/month |
+| 2026-11 | Reviewer demo: one `docker compose -f compose.demo.yaml up -d --build` runs the API, ranking UI, Mailpit and Jaeger, seeded, with a smoke script | A reviewer should see the ranking, the email and the cross-queue trace without wiring four repos and services by hand | manual setup of 5 services and 2 repos → 1 command, 9 URL checks in `scripts/demo-smoke.sh` |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 

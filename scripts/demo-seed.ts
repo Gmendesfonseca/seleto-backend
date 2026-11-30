@@ -1,6 +1,8 @@
 // Seeds a running Seleto API with a demo company, a vacancy with competence requirements and
 // candidates who apply to it, so the matching ranking has data. Uses only public endpoints.
 //   DEMO_PASSWORD=... API_URL=http://127.0.0.1:3000/api/v1 npm run demo:seed
+// The first candidate's application is then moved to "interview", which queues the notification
+// email (visible in Mailpit) and produces the cross-queue trace (visible in Jaeger).
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3000/api/v1';
 const PASSWORD = process.env.DEMO_PASSWORD;
@@ -206,6 +208,7 @@ async function main(): Promise<void> {
     companyToken,
   );
 
+  let firstApplicationId: string | undefined;
   for (const candidate of CANDIDATES) {
     const token = await account({
       username: `${candidate.slug}-demo`,
@@ -226,8 +229,17 @@ async function main(): Promise<void> {
         ),
       );
     }
-    await api('POST', '/applications', { applicantId: profileId, vacancyId: vacancy.id }, token);
+    const application = await api<{ id: string }>(
+      'POST',
+      '/applications',
+      { applicantId: profileId, vacancyId: vacancy.id },
+      token,
+    );
+    firstApplicationId ??= application.id;
   }
+
+  await api('PUT', `/applications/${firstApplicationId}`, { status: 'interview' }, companyToken);
+  console.log('Moved the first application to "interview" (queues a notification email)');
 
   const ranking = await api<Array<{ personId: string; matchScore: number | string }>>(
     'GET',

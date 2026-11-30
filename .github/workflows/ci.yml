@@ -67,3 +67,19 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the reviewer demo
+        run: docker compose -f compose.demo.yaml up -d --build
+      - name: Check every tour URL
+        run: scripts/demo-smoke.sh
+      - name: Show container logs
+        if: failure()
+        run: docker compose -f compose.demo.yaml logs --no-color --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose -f compose.demo.yaml down -v
