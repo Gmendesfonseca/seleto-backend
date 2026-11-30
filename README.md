@@ -8,7 +8,7 @@ Recruitment and selection platform (ATS) API. Companies open vacancies, define t
 - **Tenant isolation:** a 49-case IDOR suite (company A vs B, person X vs Y) and a 40-threat model ([threat model](docs/security/threat-model.md)).
 - **Async with tracing:** status change → transactional outbox → queue → email, one Jaeger trace end to end.
 
-> CI runs on every push and pull request: typecheck, lint, unit and e2e tests, the OpenAPI check, `terraform test`, a full-history secret scan and the reviewer demo with its smoke script.
+> CI runs on every push and pull request: typecheck, lint, unit and e2e tests, the OpenAPI check, `terraform test`, a gitleaks scan of the new commits and the reviewer demo with its smoke script.
 
 ## Reviewer tour
 
