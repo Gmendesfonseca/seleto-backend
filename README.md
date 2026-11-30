@@ -1,12 +1,14 @@
 # Seleto — Backend
 
+[![CI](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)
+
 Recruitment and selection platform (ATS) API. Companies open vacancies, define the hiring process as configurable steps, and rank applicants with a weighted candidate–vacancy match score.
 
 - **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
 - **Tenant isolation:** a 49-case IDOR suite (company A vs B, person X vs Y) and a 40-threat model ([threat model](docs/security/threat-model.md)).
 - **Async with tracing:** status change → transactional outbox → queue → email, one Jaeger trace end to end.
 
-> GitHub Actions is paused on this repository for now, so the gates run locally: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run test:e2e`, `npm run openapi:check`, and `scripts/demo-smoke.sh` for the demo.
+> CI runs on every push and pull request: typecheck, lint, unit and e2e tests, the OpenAPI check, `terraform test`, a gitleaks scan of the new commits and the reviewer demo with its smoke script.
 
 ## Reviewer tour
 
@@ -166,7 +168,6 @@ The full list, with severity and file references, is in the [threat model](docs/
 This is the honest v1 baseline the evolution log starts from:
 
 - No OpenAPI/Swagger contract (added in the 2026-11 OpenAPI milestone, see the log).
-- CI workflow exists (`.github/workflows/ci.yml`) but is disabled on the repository for now.
 - MongoDB is provisioned in `compose.yaml` but not used by the code yet.
 - The Bull queue module is configured, but no queue is registered or consumed yet.
 - End-to-end specs mount controllers with mocked services; there is no end-to-end run against a real database yet.
