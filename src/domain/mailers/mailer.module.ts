@@ -14,10 +14,13 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
           port: configService.get<number>('SMTP_PORT'),
           secure: configService.get<string>('SMTP_SECURE') === 'true',
           ignoreTLS: configService.get<string>('SMTP_SECURE') !== 'false',
-          auth: {
-            user: configService.get<string>('SMTP_USERNAME'),
-            pass: configService.get<string>('SMTP_PASSWORD'),
-          },
+          // Local catchers such as Mailpit accept unauthenticated SMTP.
+          auth: configService.get<string>('SMTP_USERNAME')
+            ? {
+                user: configService.get<string>('SMTP_USERNAME'),
+                pass: configService.get<string>('SMTP_PASSWORD'),
+              }
+            : undefined,
         },
         template: {
           dir: `${process.cwd()}/mailers/templates/`,
