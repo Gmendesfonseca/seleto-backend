@@ -12,6 +12,9 @@ import { CANDIDATE_NOTIFICATIONS_QUEUE, NotificationJobData } from './outbox.con
 
 const CONSUMER = 'candidate-email';
 
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
 @Injectable()
 @Processor(CANDIDATE_NOTIFICATIONS_QUEUE)
 export class CandidateNotificationProcessor extends WorkerHost {
@@ -46,15 +49,16 @@ export class CandidateNotificationProcessor extends WorkerHost {
             return;
           }
 
+          const body = `your application for ${payload.vacancyTitle} moved from "${payload.previousStatus}" to "${payload.status}".`;
+
           await withSpan('smtp send', { kind: SpanKind.CLIENT }, () =>
             this.mailer.sendMail({
               from: this.config.get<string>('FROM_EMAIL'),
               to: payload.candidateEmail,
               subject: `Your application for ${payload.vacancyTitle} was updated`,
-              text:
-                `Hi ${payload.candidateName},\n\n` +
-                `Your application for ${payload.vacancyTitle} moved from ` +
-                `"${payload.previousStatus}" to "${payload.status}".`,
+              text: `Hi ${payload.candidateName}, ${body}`,
+              // An html body also makes the mailer skip its template adapter.
+              html: `<p>Hi ${escapeHtml(payload.candidateName)}, ${escapeHtml(body)}</p>`,
             }),
           );
         });

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bullmq';
 import { SequelizeModule } from '@nestjs/sequelize';
 import { OutboxEvent } from './outbox-event.model';
@@ -10,6 +11,7 @@ import { CANDIDATE_NOTIFICATIONS_QUEUE } from './outbox.constants';
 
 @Module({
   imports: [
+    ConfigModule,
     SequelizeModule.forFeature([OutboxEvent, ProcessedEvent]),
     BullModule.registerQueue({ name: CANDIDATE_NOTIFICATIONS_QUEUE }),
   ],

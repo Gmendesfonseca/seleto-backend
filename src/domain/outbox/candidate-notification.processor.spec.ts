@@ -7,6 +7,7 @@ const makeJob = (outboxId = 'evt-1') =>
       eventType: 'application.step_changed',
       payload: {
         applicationId: 'app-1',
+        previousStatus: 'pending',
         status: 'interview',
         candidateEmail: 'ana@example.com',
         candidateName: 'Ana',
@@ -69,6 +70,8 @@ describe('CandidateNotificationProcessor', () => {
         to: 'ana@example.com',
         from: 'noreply@seleto.test',
         subject: expect.stringContaining('Backend Engineer'),
+        html: expect.stringContaining('Hi Ana'),
+        text: expect.stringContaining('"interview"'),
       }),
     );
   });
