@@ -24,4 +24,10 @@ export interface CandidateVacancyMatchFilters {
   minScore?: number;
   limit?: number;
   offset?: number;
+  withNames?: boolean;
+}
+
+export interface RankedCandidateMatch extends CandidateVacancyMatch {
+  candidateName: string | null;
+  vacancyTitle: string | null;
 }

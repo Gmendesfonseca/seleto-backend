@@ -24,6 +24,7 @@ describe('VacancyService tenant scoping', () => {
     };
     matching = {
       findMatchesForVacancy: jest.fn().mockResolvedValue([]),
+      findRankedMatchesForVacancy: jest.fn().mockResolvedValue([]),
       getBestMatchForVacancy: jest.fn().mockResolvedValue(null),
     };
     service = new VacancyService(
@@ -40,7 +41,7 @@ describe('VacancyService tenant scoping', () => {
     it('returns the matches of a vacancy owned by the company', async () => {
       await service.findBestCandidates(vacancyId, ownerCompany, 10, 5);
 
-      expect(matching.findMatchesForVacancy).toHaveBeenCalledWith(vacancyId, 10, 5);
+      expect(matching.findRankedMatchesForVacancy).toHaveBeenCalledWith(vacancyId, 10, 5);
     });
 
     it('answers 404 and never reads matches for another company vacancy', async () => {
@@ -50,7 +51,7 @@ describe('VacancyService tenant scoping', () => {
       await expect(service.findBestCandidate(vacancyId, otherCompany)).rejects.toThrow(
         NotFoundException,
       );
-      expect(matching.findMatchesForVacancy).not.toHaveBeenCalled();
+      expect(matching.findRankedMatchesForVacancy).not.toHaveBeenCalled();
       expect(matching.getBestMatchForVacancy).not.toHaveBeenCalled();
     });
 

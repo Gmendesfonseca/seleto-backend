@@ -17,6 +17,7 @@ import {
 import { VacancyServiceInterface } from './interfaces/vacancy.service.interface';
 import { CreateVacancyDto, UpdateVacancyDto, VacancyQueryDto } from './dto/vacancy.dto';
 import { Request } from 'express';
+import { RankedCandidateMatchDto } from '../matching/dto/candidate-vacancy-match.dto';
 import { VacancyStatus } from './interfaces/vacancy.interface';
 import { CompanyAccountGuard } from '../../shared/guards/company-account.guard';
 
@@ -107,7 +108,7 @@ export class VacancyController {
     @Req() req: Request,
     @Query('minScore') minScore?: number,
     @Query('limit') limit?: number,
-  ) {
+  ): Promise<RankedCandidateMatchDto[]> {
     this.logger.debug('FindBestCandidates: Called', { id });
     return this.service.findBestCandidates(id, req.auth?.companyId ?? null, minScore, limit);
   }
