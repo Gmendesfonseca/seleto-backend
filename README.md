@@ -111,6 +111,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Green baseline: typecheck, lint, unit and e2e fixed; CI workflow added | SWC builds skipped type checking, so errors piled up unseen | 183 type errors → 0; unit 8/9 suites failing → 22/22 (174 tests); e2e 25/25 suites failing → 24/24 (556 tests) |
 | 2026-11 | OpenAPI contract, global competences, person-competence endpoint, vacancy applications/stats endpoints, demo seed | Matching needed real competence data and a documented, CI-checked API to be demonstrable | no contract → `openapi.json` checked in CI by `openapi:check`; `npm run demo:seed` builds a ranked demo vacancy |
 | 2026-11 | Performance harness (1M applications, k6) and batched match recompute on requirement change | The ranking read was already fast (one indexed query, p95 ~3–5 ms); the real gap was stale scores after requirements changed. See `perf/` and ADR 0001 | Recompute for 10,000 applicants: naive 31.4 s / 40,010 SQL statements → batched 4.0 s / 61 (median of 3) |
+| 2026-11 | Terraform for the whole stack (VPC, ALB, ECS Fargate, RDS, ElastiCache, SQS, ECR), applied against a local AWS emulator, with `terraform test` and a cost estimate. See `infra/` and ADR 0002 | The infrastructure only existed in prose, and the project allows no real cloud spend or credentials | no infra code → 1 module + 1 local env; 17 plan-time tests with a mock provider; full apply and destroy on Floci; real-deployment estimate about $102/month |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 
