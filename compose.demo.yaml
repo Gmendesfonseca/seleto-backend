@@ -1,0 +1,146 @@
+# Reviewer demo: API, ranking UI, Mailpit and Jaeger from one command.
+#   docker compose -f compose.demo.yaml up -d --build
+# Separate from compose.yaml (the dev stack) so the two never share containers, volumes or ports.
+# Everything is published on 127.0.0.1 in the 15xxx range. All credentials are demo-only.
+name: seleto-demo
+
+x-api-build: &api-build
+  context: .
+  dockerfile: Dockerfile.demo
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "5000"
+  LOG_LEVEL: log,error,warn
+  CORS_ORIGINS: http://localhost:15173
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: seleto
+  DB_USERNAME: seleto
+  DB_PASSWORD: demo-only-not-a-secret
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  JWT_SECRET: demo-only-not-a-secret
+  FROM_EMAIL: noreply@seleto.example.com
+  FROM_HOST: http://localhost:15173
+  FRONTEND_URL: http://localhost:15173
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_SECURE: "false"
+  SMTP_USERNAME: ""
+  SMTP_PASSWORD: ""
+  RATE_LIMIT_AUTH_LIMIT: "500"
+  OUTBOX_RELAY_ENABLED: "true"
+  OTEL_TRACING_ENABLED: "true"
+  OTEL_SERVICE_NAME: seleto-backend
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: seleto
+      POSTGRES_USER: seleto
+      POSTGRES_PASSWORD: demo-only-not-a-secret
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seleto -d seleto"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "127.0.0.1:15025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports:
+      - "127.0.0.1:15686:16686"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:14269/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: *api-build
+    image: seleto-demo-api:local
+    command: ["npx", "sequelize-cli", "db:migrate", "--env", "production"]
+    environment:
+      DATABASE_URL: postgres://seleto:demo-only-not-a-secret@postgres:5432/seleto
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: *api-build
+    image: seleto-demo-api:local
+    environment: *api-env
+    ports:
+      - "127.0.0.1:15000:5000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/docs"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 5s
+
+  seed:
+    build: *api-build
+    image: seleto-demo-api:local
+    command: ["npm", "run", "demo:seed"]
+    environment:
+      API_URL: http://api:5000/api/v1
+      DEMO_PASSWORD: demo-only-not-a-secret
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: "no"
+
+  mfe:
+    build:
+      # Single line to update: replace REPLACE_WITH_MFE_COMMIT_SHA with the pushed seleto-mfe commit.
+      # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#REPLACE_WITH_MFE_COMMIT_SHA}
+    image: seleto-demo-mfe:local
+    environment:
+      SELETO_API_URL: http://localhost:15000/api/v1
+      SELETO_API_INTERNAL_URL: http://api:5000/api/v1
+      SELETO_LOGIN_EMAIL: talent@acme.example.com
+      SELETO_LOGIN_PASSWORD: demo-only-not-a-secret
+    ports:
+      - "127.0.0.1:15173:80"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/remote/mf-manifest.json"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

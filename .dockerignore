@@ -1,0 +1,15 @@
+node_modules
+dist
+.git
+.github
+.husky
+.env
+.env.*
+!.env.example
+docs
+perf
+infra
+coverage
+*.log
+compose*.yaml
+Dockerfile*
