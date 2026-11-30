@@ -24,8 +24,9 @@ export function startTracing(): NodeSDK | null {
   });
   sdk.start();
 
+  // Flush pending spans, then re-send the signal now that this once-handler is gone.
   process.once('SIGTERM', () => {
-    void sdk.shutdown();
+    void sdk.shutdown().finally(() => process.kill(process.pid, 'SIGTERM'));
   });
   return sdk;
 }
