@@ -41,7 +41,7 @@ export class Person extends Model<Person> {
   @BelongsTo(() => User)
   user: Relation<User>;
 
-  @HasMany(() => CandidateVacancyMatch, { foreignKey: 'person_id' })
+  @HasMany(() => CandidateVacancyMatch, { foreignKey: 'personId' })
   vacancy_matches: CandidateVacancyMatch[];
 
   @HasMany(() => PersonExperience, { foreignKey: 'person_id' })

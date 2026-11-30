@@ -148,7 +148,7 @@ export class Vacancy extends Model<Vacancy> {
   @HasMany(() => VacancyResponsible, { foreignKey: 'vacancy_id' })
   responsibles: VacancyResponsible[];
 
-  @HasMany(() => CandidateVacancyMatch, { foreignKey: 'vacancy_id' })
+  @HasMany(() => CandidateVacancyMatch, { foreignKey: 'vacancyId' })
   candidateMatches: CandidateVacancyMatch[];
 
   @HasMany(() => VacancyCompetenceRequirement, { foreignKey: 'vacancy_id' })
