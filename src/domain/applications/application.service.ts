@@ -6,6 +6,10 @@ import { UpdateApplicationDto } from './dto/update.dto';
 import { Application, ApplicationFilters } from './interfaces/application.interface';
 import { PaginatedList } from '../../shared/interfaces/entities/pagination.interface';
 import { MatchingService } from '../matching/matching.service';
+import { OutboxService } from '../outbox/outbox.service';
+import { STEP_CHANGED_EVENT } from '../outbox/outbox.constants';
+import { InjectConnection } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class ApplicationService implements ApplicationServiceInterface {
@@ -15,6 +19,8 @@ export class ApplicationService implements ApplicationServiceInterface {
     @Inject(ApplicationRepository)
     private readonly repository: ApplicationRepository,
     private readonly matchingService: MatchingService,
+    private readonly outbox: OutboxService,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async findOne(id: string): Promise<Application | null> {
@@ -65,7 +71,39 @@ export class ApplicationService implements ApplicationServiceInterface {
     if (!application) {
       throw new NotFoundException(`Application with id ${id} not found`);
     }
-    return this.repository.update(id, updateApplicationDto);
+
+    const statusChanged =
+      updateApplicationDto.status !== undefined &&
+      updateApplicationDto.status !== application.status;
+    if (!statusChanged) {
+      return this.repository.update(id, updateApplicationDto);
+    }
+
+    // A status change is the candidate's step move: the outbox row commits with it or not at all.
+    return this.sequelize.transaction(async (transaction) => {
+      const updated = await this.repository.update(id, updateApplicationDto, transaction);
+      const contact = await this.repository.findNotificationContact(id, transaction);
+      if (contact) {
+        await this.outbox.add(
+          {
+            aggregateType: 'application',
+            aggregateId: id,
+            eventType: STEP_CHANGED_EVENT,
+            payload: {
+              applicationId: id,
+              vacancyId: application.vacancyId,
+              previousStatus: application.status,
+              status: updateApplicationDto.status,
+              candidateEmail: contact.email,
+              candidateName: contact.name,
+              vacancyTitle: contact.vacancyTitle,
+            },
+          },
+          transaction,
+        );
+      }
+      return updated;
+    });
   }
 
   async updateStatus(id: string, status: string): Promise<Application> {
