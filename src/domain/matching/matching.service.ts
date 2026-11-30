@@ -111,6 +111,15 @@ export class MatchingService implements MatchingServiceInterface {
     return result;
   }
 
+  async assertVacancyOwnedBy(vacancyId: string, companyId: string | null): Promise<void> {
+    const vacancy = await this.vacancyModel.findByPk(vacancyId, {
+      attributes: ['id', 'company_id'],
+    });
+    if (!vacancy || !companyId || vacancy.company_id !== companyId) {
+      throw new NotFoundException('Vacancy not found');
+    }
+  }
+
   async calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch> {
     this.logger.debug('MatchingService.calculateMatch: Called');
 

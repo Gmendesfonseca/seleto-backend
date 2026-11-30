@@ -95,7 +95,10 @@ export class PersonService implements PersonServiceInterface {
     if (!person) {
       throw new NotFoundException(`Person with id ${id} not found`);
     }
-    await this.competenceRepository.delete(competenceId);
+    const removed = await this.competenceRepository.deleteForPerson(id, competenceId);
+    if (removed === 0) {
+      throw new NotFoundException('The person does not have this competence');
+    }
     return person;
   }
 
@@ -115,7 +118,9 @@ export class PersonService implements PersonServiceInterface {
     if (!person) {
       throw new NotFoundException(`Person with id ${id} not found`);
     }
-    await this.experienceRepository.delete(experienceId);
+    if ((await this.experienceRepository.deleteForPerson(id, experienceId)) === 0) {
+      throw new NotFoundException('Work experience not found');
+    }
     return person;
   }
 
@@ -135,7 +140,9 @@ export class PersonService implements PersonServiceInterface {
     if (!person) {
       throw new NotFoundException(`Person with id ${id} not found`);
     }
-    await this.formationRepository.delete(educationId);
+    if ((await this.formationRepository.deleteForPerson(id, educationId)) === 0) {
+      throw new NotFoundException('Education not found');
+    }
     return person;
   }
 

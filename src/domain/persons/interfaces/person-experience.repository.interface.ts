@@ -11,4 +11,6 @@ export abstract class PersonExperienceRepository {
   abstract findOne(id: string): Promise<PersonExperience | null>;
   abstract update(id: string, dto: UpdatePersonExperienceDto): Promise<PersonExperience>;
   abstract delete(id: string): Promise<void>;
+  // Returns how many rows were removed; 0 when the row is not that person's.
+  abstract deleteForPerson(personId: string, id: string): Promise<number>;
 }

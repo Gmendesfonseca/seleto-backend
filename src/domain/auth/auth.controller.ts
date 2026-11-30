@@ -18,6 +18,7 @@ import {
   ResetPasswordDto,
   RefreshTokenDto,
 } from './dto';
+import { StrictRateLimit } from 'src/shared/throttling/rate-limit.guard';
 import { Public } from 'src/shared/decorators/authorization.decorator';
 
 @Controller('auth')
@@ -27,23 +28,26 @@ export class AuthController {
   constructor(private readonly service: AuthServiceInterface) {}
 
   @Post('signin')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.OK)
   async signIn(@Body(ValidationPipe) signInDto: SignInDto) {
-    this.logger.debug('SignIn: called', { signInDto });
+    this.logger.debug('SignIn: called');
     const result = await this.service.signIn(signInDto.email, signInDto.password);
     return result;
   }
 
   @Post('signup')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.CREATED)
   async signUp(@Body(ValidationPipe) input: SignUpDto) {
-    this.logger.debug('SignUp: called', { input });
+    this.logger.debug('SignUp: called');
     await this.service.signUp(input);
   }
 
   @Patch('password')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
   async checkSecretKey(@Body(ValidationPipe) { secretKey }: CheckSecretKeyDto) {
@@ -51,6 +55,7 @@ export class AuthController {
   }
 
   @Patch('forgot-password')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body(ValidationPipe) { email }: ForgotPasswordDto) {
@@ -58,6 +63,7 @@ export class AuthController {
   }
 
   @Patch('reset-password')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.OK)
   async resetPassword(@Body(ValidationPipe) { secretKey, newPassword }: ResetPasswordDto) {
@@ -65,6 +71,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @StrictRateLimit()
   @Public()
   @HttpCode(HttpStatus.OK)
   async refreshToken(@Body(ValidationPipe) { refreshToken }: RefreshTokenDto) {

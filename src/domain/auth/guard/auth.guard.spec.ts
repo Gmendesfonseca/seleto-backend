@@ -1,4 +1,4 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { AuthGuard } from './auth.guard';
@@ -6,7 +6,7 @@ import { SECURED_KEY } from 'src/shared/utils/constants';
 
 describe('AuthGuard', () => {
   let authGuard: AuthGuard;
-  let request: { headers: Record<string, string | undefined>; auth?: unknown };
+  let request: { headers: Record<string, string | undefined>; auth?: unknown; companyId?: string };
 
   const jwtService = { verifyAsync: jest.fn() };
   const reflector = { getAllAndOverride: jest.fn() };
@@ -47,6 +47,44 @@ describe('AuthGuard', () => {
 
     expect(jwtService.verifyAsync).toHaveBeenCalledWith('valid-token');
     expect(request.auth).toEqual(payload);
+  });
+
+  describe('company context', () => {
+    beforeEach(() => {
+      request.headers.authorization = 'Bearer valid-token';
+    });
+
+    it('takes the company from the verified token', async () => {
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+
+      await authGuard.canActivate(context);
+
+      expect(request.companyId).toBe('company-1');
+    });
+
+    it('does not set a company for a token without one, even with a header', async () => {
+      request.headers.companyid = 'company-9';
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: null });
+
+      await expect(authGuard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(request.companyId).toBeUndefined();
+    });
+
+    it('accepts a companyid header equal to the token company', async () => {
+      request.headers.companyid = 'company-1';
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+
+      await expect(authGuard.canActivate(context)).resolves.toBe(true);
+      expect(request.companyId).toBe('company-1');
+    });
+
+    it('answers 403 when the companyid header differs from the token company', async () => {
+      request.headers.companyid = 'company-2';
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+
+      await expect(authGuard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(request.companyId).toBeUndefined();
+    });
   });
 
   it('skips authentication for routes flagged as public', async () => {

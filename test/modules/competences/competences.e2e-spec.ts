@@ -46,12 +46,47 @@ describe('Competences - /competences (e2e)', () => {
     jest.clearAllMocks();
   });
 
+  const company = () => authHelper.createCompanyUser();
+
+  it.each([
+    ['POST', '/competences', { name: 'TypeScript' }],
+    ['PUT', `/competences/${competence.id}`, { name: 'TypeScript' }],
+    ['DELETE', `/competences/${competence.id}`, undefined],
+  ] as const)('%s answers 403 for a person account', async (method, url, payload) => {
+    const person = authHelper.createPersonUser();
+    const { request: req } = authHelper.authenticatedRequest(
+      method.toLowerCase() as 'post' | 'put' | 'delete',
+      url,
+      person,
+    );
+
+    const response = await (payload ? req.send(payload) : req);
+
+    expect(response.status).toBe(403);
+    expect(service.create).not.toHaveBeenCalled();
+    expect(service.update).not.toHaveBeenCalled();
+    expect(service.remove).not.toHaveBeenCalled();
+  });
+
+  it('GET reads stay open to a person account', async () => {
+    service.findAll.mockResolvedValue([competence]);
+    service.findOne.mockResolvedValue(competence);
+    const person = authHelper.createPersonUser();
+
+    const list = await authHelper.authenticatedGet('/competences', person);
+    const one = await authHelper.authenticatedGet(`/competences/${competence.id}`, person);
+
+    expect(list.response.status).toBe(200);
+    expect(one.response.status).toBe(200);
+  });
+
   it('POST creates from the body and answers 201 with a Location header', async () => {
     service.create.mockResolvedValue(competence);
-    const { response } = await authHelper.authenticatedPost('/competences', {
-      name: 'TypeScript',
-      description: 'Typed JavaScript',
-    });
+    const { response } = await authHelper.authenticatedPost(
+      '/competences',
+      { name: 'TypeScript', description: 'Typed JavaScript' },
+      company(),
+    );
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual(competence);
@@ -62,7 +97,11 @@ describe('Competences - /competences (e2e)', () => {
   });
 
   it('POST answers 422 without a name', async () => {
-    const { response } = await authHelper.authenticatedPost('/competences', { description: 'x' });
+    const { response } = await authHelper.authenticatedPost(
+      '/competences',
+      { description: 'x' },
+      company(),
+    );
 
     expect(response.status).toBe(422);
     expect(service.create).not.toHaveBeenCalled();
@@ -70,7 +109,11 @@ describe('Competences - /competences (e2e)', () => {
 
   it('POST answers 409 when the name already exists', async () => {
     service.create.mockRejectedValue(new ConflictException('exists'));
-    const { response } = await authHelper.authenticatedPost('/competences', { name: 'TypeScript' });
+    const { response } = await authHelper.authenticatedPost(
+      '/competences',
+      { name: 'TypeScript' },
+      company(),
+    );
 
     expect(response.status).toBe(409);
   });
@@ -93,9 +136,11 @@ describe('Competences - /competences (e2e)', () => {
 
   it('PUT replaces name and description from the body', async () => {
     service.update.mockResolvedValue(competence);
-    const { response } = await authHelper.authenticatedPut(`/competences/${competence.id}`, {
-      name: 'TypeScript',
-    });
+    const { response } = await authHelper.authenticatedPut(
+      `/competences/${competence.id}`,
+      { name: 'TypeScript' },
+      company(),
+    );
 
     expect(response.status).toBe(200);
     expect(service.update).toHaveBeenCalledWith(
@@ -106,7 +151,10 @@ describe('Competences - /competences (e2e)', () => {
 
   it('DELETE answers 204', async () => {
     service.remove.mockResolvedValue(undefined);
-    const { response } = await authHelper.authenticatedDelete(`/competences/${competence.id}`);
+    const { response } = await authHelper.authenticatedDelete(
+      `/competences/${competence.id}`,
+      company(),
+    );
 
     expect(response.status).toBe(204);
     expect(service.remove).toHaveBeenCalledWith(competence.id);

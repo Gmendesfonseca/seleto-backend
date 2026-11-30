@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthServiceInterface, SignInResponse, SignUpDto } from './interfaces';
@@ -187,6 +188,27 @@ describe('AuthController', () => {
       await controller.logout({});
 
       expect(authService.logout).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('logging', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('never passes the password to the logger on sign-in or sign-up', async () => {
+      const logged: unknown[] = [];
+      for (const level of ['log', 'debug', 'verbose', 'warn', 'error'] as const)
+        jest.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
+          logged.push(...args);
+        });
+      authService.signIn.mockResolvedValue(signInResponse);
+      authService.signUp.mockResolvedValue(undefined);
+
+      await controller.signIn(signInDto);
+      await controller.signUp(signUpDto);
+
+      const output = JSON.stringify(logged);
+      expect(output).not.toContain(signInDto.password);
+      expect(output).not.toContain(signUpDto.password);
     });
   });
 

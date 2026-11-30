@@ -61,4 +61,9 @@ export class PersonExperienceSequelizeRepository implements PersonExperienceRepo
     }
     await experience.destroy();
   }
+
+  async deleteForPerson(personId: string, id: string): Promise<number> {
+    this.logger.debug('PersonExperienceSequelizeRepository.deleteForPerson: Called');
+    return this.model.destroy({ where: { id, personId } });
+  }
 }

@@ -53,17 +53,18 @@ describe('PersonService', () => {
         },
         {
           provide: PersonExperienceRepository,
-          useValue: { create: jest.fn(), delete: jest.fn() },
+          useValue: { create: jest.fn(), delete: jest.fn(), deleteForPerson: jest.fn() },
         },
         {
           provide: PersonFormationRepository,
-          useValue: { create: jest.fn(), delete: jest.fn() },
+          useValue: { create: jest.fn(), delete: jest.fn(), deleteForPerson: jest.fn() },
         },
         {
           provide: PersonCompetenceRepository,
           useValue: {
             create: jest.fn(),
             delete: jest.fn(),
+            deleteForPerson: jest.fn(),
             competenceExists: jest.fn(),
             hasCompetence: jest.fn(),
           },
@@ -220,11 +221,20 @@ describe('PersonService', () => {
       expect(competenceRepository.create).not.toHaveBeenCalled();
     });
 
-    it('removeCompetence deletes the competence and returns the person', async () => {
+    it('removeCompetence deletes only the row of that person and returns the person', async () => {
       repository.findOne.mockResolvedValue(mockPerson);
+      competenceRepository.deleteForPerson.mockResolvedValue(1);
 
       await expect(service.removeCompetence(personId, 'comp-1')).resolves.toBe(mockPerson);
-      expect(competenceRepository.delete).toHaveBeenCalledWith('comp-1');
+      expect(competenceRepository.deleteForPerson).toHaveBeenCalledWith(personId, 'comp-1');
+      expect(competenceRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('removeCompetence answers 404 when the person does not hold the competence', async () => {
+      repository.findOne.mockResolvedValue(mockPerson);
+      competenceRepository.deleteForPerson.mockResolvedValue(0);
+
+      await expect(service.removeCompetence(personId, 'comp-1')).rejects.toThrow(NotFoundException);
     });
 
     it('removeCompetence throws NotFoundException without deleting when the person is missing', async () => {
@@ -233,7 +243,7 @@ describe('PersonService', () => {
       await expect(service.removeCompetence('missing', 'comp-1')).rejects.toThrow(
         NotFoundException,
       );
-      expect(competenceRepository.delete).not.toHaveBeenCalled();
+      expect(competenceRepository.deleteForPerson).not.toHaveBeenCalled();
     });
   });
 
@@ -261,11 +271,22 @@ describe('PersonService', () => {
       expect(experienceRepository.create).not.toHaveBeenCalled();
     });
 
-    it('removeWorkExperience deletes the experience and returns the person', async () => {
+    it('removeWorkExperience deletes only the row of that person and returns the person', async () => {
       repository.findOne.mockResolvedValue(mockPerson);
+      experienceRepository.deleteForPerson.mockResolvedValue(1);
 
       await expect(service.removeWorkExperience(personId, 'exp-1')).resolves.toBe(mockPerson);
-      expect(experienceRepository.delete).toHaveBeenCalledWith('exp-1');
+      expect(experienceRepository.deleteForPerson).toHaveBeenCalledWith(personId, 'exp-1');
+      expect(experienceRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('removeWorkExperience answers 404 when the row belongs to another person', async () => {
+      repository.findOne.mockResolvedValue(mockPerson);
+      experienceRepository.deleteForPerson.mockResolvedValue(0);
+
+      await expect(service.removeWorkExperience(personId, 'exp-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('removeWorkExperience throws NotFoundException without deleting when the person is missing', async () => {
@@ -304,11 +325,20 @@ describe('PersonService', () => {
       expect(formationRepository.create).not.toHaveBeenCalled();
     });
 
-    it('removeEducation deletes the formation and returns the person', async () => {
+    it('removeEducation deletes only the row of that person and returns the person', async () => {
       repository.findOne.mockResolvedValue(mockPerson);
+      formationRepository.deleteForPerson.mockResolvedValue(1);
 
       await expect(service.removeEducation(personId, 'edu-1')).resolves.toBe(mockPerson);
-      expect(formationRepository.delete).toHaveBeenCalledWith('edu-1');
+      expect(formationRepository.deleteForPerson).toHaveBeenCalledWith(personId, 'edu-1');
+      expect(formationRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it('removeEducation answers 404 when the row belongs to another person', async () => {
+      repository.findOne.mockResolvedValue(mockPerson);
+      formationRepository.deleteForPerson.mockResolvedValue(0);
+
+      await expect(service.removeEducation(personId, 'edu-1')).rejects.toThrow(NotFoundException);
     });
 
     it('removeEducation throws NotFoundException without deleting when the person is missing', async () => {
