@@ -7,7 +7,13 @@ import { OutboxService } from '../outbox/outbox.service';
 
 describe('ApplicationService.update', () => {
   const transaction = { id: 'tx-1' };
-  const contact = { email: 'ana@example.com', name: 'Ana', vacancyTitle: 'Backend Engineer' };
+  const contact = {
+    email: 'ana@example.com',
+    name: 'Ana',
+    vacancyTitle: 'Backend Engineer',
+    companyId: 'c-1',
+    personId: 'p-1',
+  };
   let repository: {
     findOne: jest.Mock;
     update: jest.Mock;
@@ -57,6 +63,23 @@ describe('ApplicationService.update', () => {
         candidateName: 'Ana',
         vacancyTitle: 'Backend Engineer',
       },
+    });
+  });
+
+  it('carries the vacancy company and the candidate person in the event payload', async () => {
+    await service.update('app-1', { status: 'interview' });
+
+    const [event] = outbox.add.mock.calls[0];
+    expect(event.payload).toEqual({
+      applicationId: 'app-1',
+      vacancyId: 'v-1',
+      previousStatus: 'pending',
+      status: 'interview',
+      candidateEmail: 'ana@example.com',
+      candidateName: 'Ana',
+      vacancyTitle: 'Backend Engineer',
+      companyId: 'c-1',
+      personId: 'p-1',
     });
   });
 

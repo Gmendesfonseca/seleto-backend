@@ -4600,6 +4600,11 @@
             "type": "string",
             "nullable": true,
             "description": "Title of the vacancy the match belongs to"
+          },
+          "applicationStatus": {
+            "type": "string",
+            "nullable": true,
+            "description": "Status of the candidate's application to this vacancy; null when there is none"
           }
         },
         "required": [
@@ -4615,7 +4620,8 @@
           "createdAt",
           "updatedAt",
           "candidateName",
-          "vacancyTitle"
+          "vacancyTitle",
+          "applicationStatus"
         ]
       },
       "CompetenceRequirementResponseDto": {

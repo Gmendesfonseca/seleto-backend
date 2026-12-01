@@ -202,6 +202,17 @@ export class MatchingService implements MatchingServiceInterface {
       limit,
       withNames: true,
     });
+    if (matches.length === 0) {
+      return [];
+    }
+    const applications = await this.applicationModel.findAll({
+      where: { vacancyId, applicantId: matches.map((match) => match.personId) },
+      attributes: ['applicantId', 'status'],
+      raw: true,
+    });
+    const statusByPerson = new Map(
+      applications.map((application) => [application.applicantId, application.status as string]),
+    );
     return matches.map((match) => {
       const { person, vacancy, ...plain } = match.toJSON() as CandidateVacancyMatch & {
         person?: { user?: { name?: string } | null } | null;
@@ -211,6 +222,7 @@ export class MatchingService implements MatchingServiceInterface {
         ...plain,
         candidateName: person?.user?.name ?? null,
         vacancyTitle: vacancy?.title ?? null,
+        applicationStatus: statusByPerson.get(plain.personId) ?? null,
       };
     });
   }

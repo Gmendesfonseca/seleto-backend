@@ -62,7 +62,8 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
   };
   const bulkStub = { bulkCreate: jest.fn(async () => []) };
   const stepRepo = { ...bulkStub, findByVacancyId: jest.fn(async () => []), update: jest.fn() };
-  const matchRepo = { findAll: jest.fn(async () => []) };
+  const matchRepo = { findAll: jest.fn(async (): Promise<unknown[]> => []) };
+  const applicationModel = { findAll: jest.fn(async (): Promise<unknown[]> => []) };
   const vacancyModel = {
     findByPk: jest.fn(async (id: string) => vacancies[id] ?? null),
   };
@@ -124,7 +125,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
         { provide: CandidateVacancyMatchRepository, useValue: matchRepo },
         { provide: getModelToken(Vacancy), useValue: vacancyModel },
         { provide: getModelToken(Person), useValue: stub },
-        { provide: getModelToken(Application), useValue: stub },
+        { provide: getModelToken(Application), useValue: applicationModel },
         { provide: getModelToken(PersonCompetence), useValue: stub },
         { provide: getModelToken(PersonExperience), useValue: stub },
         { provide: getModelToken(PersonFormation), useValue: stub },
@@ -196,6 +197,17 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
         expect([200, 201, 204]).toContain(legit.status);
       },
     );
+
+    it('the ranking of the owner carries the application status of each candidate', async () => {
+      const ranked = { id: 'm-1', personId: 'p-1', vacancyId: draftId, matchScore: 90 };
+      matchRepo.findAll.mockResolvedValueOnce([{ ...ranked, toJSON: () => ranked }]);
+      applicationModel.findAll.mockResolvedValueOnce([{ applicantId: 'p-1', status: 'interview' }]);
+
+      const res = await call('get', `/vacancies/${draftId}/best-candidates`, owner());
+
+      expect(res.status).toBe(200);
+      expect(res.body[0]).toMatchObject({ personId: 'p-1', applicationStatus: 'interview' });
+    });
 
     it('the vacancy list of a company is filtered by the token company', async () => {
       await call('get', `/vacancies?companyId=${companyA}`, rival());
