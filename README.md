@@ -26,7 +26,7 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 | [Jaeger](http://localhost:15686) | Service `seleto-backend`, operation `PUT`: one trace from the HTTP request through the outbox relay and the queue consumer to the SMTP send |
 | [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
-| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox |
+| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler |
 
 Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
 
@@ -143,6 +143,20 @@ npm run migrate && npm run start:dev
 ```
 
 Move a status, then open Mailpit at http://localhost:8025 for the email and Jaeger at http://localhost:16686 for the trace. Tracing is off unless `OTEL_TRACING_ENABLED=true`, and the relay can be turned off with `OUTBOX_RELAY_ENABLED=false`.
+
+### Moving notifications to another service
+
+`NOTIFICATIONS_OWNER` decides where the relay sends each outbox row. The row is marked published only after every target for the mode accepted it; if one fails, the row is retried on the next poll, so consumers must deduplicate. See [ADR 0004](docs/adr/0004-strangle-notifications.md).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NOTIFICATIONS_OWNER` | `nest` | `nest`: BullMQ only. `both`: BullMQ and SQS (parity window, two emails per event). `elixir`: SQS only |
+| `SQS_QUEUE_URL` | none | Required when the owner is `both` or `elixir` |
+| `SQS_REGION` | `us-east-1` | Region of the queue |
+| `SQS_ENDPOINT` | unset | Endpoint override for an emulator; leave empty for AWS |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | none | Standard SDK credentials (dummy values for an emulator) |
+
+The message body is the job data as JSON (`outboxId`, `eventType`, `payload`, `traceparent`). Emails sent by this service carry `X-Seleto-Outbox-Id` and `X-Seleto-Sender: nest` headers, so the two senders can be compared in Mailpit.
 
 One request is one trace across the queue: HTTP request, database transaction, relay, job, consumer, SMTP. The trace context is stored in the outbox row and the job payload.
 
