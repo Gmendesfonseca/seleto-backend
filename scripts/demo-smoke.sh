@@ -104,8 +104,6 @@ retry() {
   done
 }
 
-# Live status: the canary run feeds the checks expectations that cannot hold and must see them fail
-# before the real run counts.
 live_check() {
   node "$(dirname "${BASH_SOURCE[0]}")/demo-live-check.mjs" --canary || return 1
   node "$(dirname "${BASH_SOURCE[0]}")/demo-live-check.mjs"

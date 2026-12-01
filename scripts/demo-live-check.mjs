@@ -1,10 +1,4 @@
-// Live status check against a running demo (compose.demo.yaml), with no dependency beyond Node 22+:
-// signs in as the demo recruiter, joins the company topic on the notifications socket, changes an
-// application's status through the API and expects the broadcast for that application. A join to
-// another company's topic must be refused.
-//   node scripts/demo-live-check.mjs            run the two checks
-//   node scripts/demo-live-check.mjs --canary   run them with deliberately wrong expectations and
-//                                               exit 0 only if both fail
+// --canary feeds both checks expectations that cannot hold and exits 0 only if both fail.
 import { randomUUID } from 'node:crypto';
 
 const API = process.env.API_URL ?? 'http://localhost:15000/api/v1';
@@ -148,7 +142,6 @@ async function checkForbiddenJoin({ token }, expectRefusal) {
 async function main() {
   const ctx = await context();
   if (CANARY) {
-    // Each check is fed an expectation that cannot hold; it must fail for the check to be trusted.
     const wrongApplication = await checkBroadcast(ctx, randomUUID()).then(
       () => 'passed',
       (error) => error.message,

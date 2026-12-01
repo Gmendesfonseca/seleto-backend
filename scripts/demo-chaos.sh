@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Chaos check against a running demo (compose.demo.yaml): triggers N status changes through the API,
-# kills the notifications container while they are in flight, starts it again and asserts that every
-# resulting outbox id got exactly one email in Mailpit. Then proves the assertion itself fails on a
-# bad expectation (N+1) and on an injected duplicate email before trusting the pass.
+# Kills the notifications container mid-flight against a running demo and asserts one email per outbox id.
 set -uo pipefail
 
 API="${API_URL:-http://localhost:15000/api/v1}"
@@ -21,7 +18,6 @@ outbox_ids() {
     "select id from outbox_events where event_type = 'application.step_changed' order by id"
 }
 
-# Prints one "<outboxId>" line per email that carries the header.
 mailpit_outbox_ids() {
   local ids id
   ids=$(curl -fsS --max-time 5 "$MAILPIT/api/v1/messages?limit=500" | jq -r '.messages[].ID') || return 1
@@ -31,8 +27,6 @@ mailpit_outbox_ids() {
   done
 }
 
-# $1 = expected outbox ids (one per line), $2 = emails' outbox ids (one per line).
-# Passes when every expected id appears exactly once among the emails.
 assert_exactly_once() {
   local expected=$1 emails=$2 id count bad=0
   while read -r id; do
@@ -82,7 +76,6 @@ expected=$(comm -13 <(sort <<<"$before") <(sort <<<"$after"))
 expected_count=$(grep -c . <<<"$expected")
 ((expected_count == CHANGES)) || { echo "FAIL  $CHANGES changes wrote $expected_count outbox rows"; exit 1; }
 
-# Waits until every expected id has an email or the deadline, then evaluates once.
 verify() {
   local want=$1 expected_ids=$2 deadline=$((SECONDS + ${3:-0})) emails count
   while true; do
