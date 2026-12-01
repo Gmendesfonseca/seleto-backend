@@ -10,7 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { Jwt } from 'src/shared/interfaces/jwt.interface';
-import { SECURED_KEY } from 'src/shared/utils/constants';
+import { SECURED_KEY, TokenType } from 'src/shared/utils/constants';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -46,6 +46,9 @@ export class AuthGuard implements CanActivate {
     }
     try {
       const payload = await this.jwtService.verifyAsync<Jwt>(token);
+      if (payload.typ !== TokenType.ACCESS) {
+        throw new UnauthorizedException('Not an access token');
+      }
       request.auth = payload;
       this.logger.debug('AuthGuard.canActivate: authenticated');
     } catch (e) {

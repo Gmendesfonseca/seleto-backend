@@ -81,7 +81,7 @@ describe('Rate limit policy (e2e)', () => {
     process.env = original;
   });
 
-  const bearer = async (sub: string) => `Bearer ${await jwt.signAsync({ sub })}`;
+  const bearer = async (sub: string) => `Bearer ${await jwt.signAsync({ sub, typ: 'access' })}`;
   const ping = (ip: string, auth?: string) => {
     const req = request(app.getHttpServer()).get('/ping').set('X-Forwarded-For', ip);
     return auth ? req.set('Authorization', auth) : req;
