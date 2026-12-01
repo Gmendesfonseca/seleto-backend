@@ -1,5 +1,8 @@
+import { TokenType } from '../utils/constants';
+
 export interface Jwt {
   sub: string;
+  typ: TokenType;
   exp: number;
   config: {
     auth2f: boolean;

@@ -57,15 +57,15 @@ export class AuthHelper {
       sub: user.id,
     };
 
-    const accessToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_SECRET || 'test-secret',
-      expiresIn: '1h',
-    });
+    const accessToken = this.jwtService.sign(
+      { ...payload, typ: 'access' },
+      { secret: process.env.JWT_SECRET || 'test-secret', expiresIn: '1h' },
+    );
 
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_REFRESH_SECRET || 'test-refresh-secret',
-      expiresIn: '7d',
-    });
+    const refreshToken = this.jwtService.sign(
+      { ...payload, typ: 'refresh' },
+      { secret: process.env.JWT_REFRESH_SECRET || 'test-refresh-secret', expiresIn: '7d' },
+    );
 
     return {
       accessToken,
@@ -128,10 +128,13 @@ export class AuthHelper {
     };
 
     // Create an expired token (expired 1 hour ago)
-    const expiredToken = this.jwtService.sign(payload, {
-      secret: process.env.JWT_SECRET || 'test-secret',
-      expiresIn: '-1h',
-    });
+    const expiredToken = this.jwtService.sign(
+      { ...payload, typ: 'access' },
+      {
+        secret: process.env.JWT_SECRET || 'test-secret',
+        expiresIn: '-1h',
+      },
+    );
 
     const req = request(this.app.getHttpServer())[method](endpoint);
     req.set('Authorization', `Bearer ${expiredToken}`);

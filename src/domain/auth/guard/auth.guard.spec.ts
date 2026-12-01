@@ -39,7 +39,7 @@ describe('AuthGuard', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('attaches the verified payload to the request when the bearer token is valid', async () => {
-    const payload = { sub: 'user-1', companyId: 'company-1' };
+    const payload = { sub: 'user-1', typ: 'access', companyId: 'company-1' };
     request.headers.authorization = 'Bearer valid-token';
     jwtService.verifyAsync.mockResolvedValueOnce(payload);
 
@@ -55,7 +55,11 @@ describe('AuthGuard', () => {
     });
 
     it('takes the company from the verified token', async () => {
-      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+      jwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'u',
+        typ: 'access',
+        companyId: 'company-1',
+      });
 
       await authGuard.canActivate(context);
 
@@ -64,7 +68,7 @@ describe('AuthGuard', () => {
 
     it('does not set a company for a token without one, even with a header', async () => {
       request.headers.companyid = 'company-9';
-      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: null });
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', typ: 'access', companyId: null });
 
       await expect(authGuard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
       expect(request.companyId).toBeUndefined();
@@ -72,7 +76,11 @@ describe('AuthGuard', () => {
 
     it('accepts a companyid header equal to the token company', async () => {
       request.headers.companyid = 'company-1';
-      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+      jwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'u',
+        typ: 'access',
+        companyId: 'company-1',
+      });
 
       await expect(authGuard.canActivate(context)).resolves.toBe(true);
       expect(request.companyId).toBe('company-1');
@@ -80,7 +88,11 @@ describe('AuthGuard', () => {
 
     it('answers 403 when the companyid header differs from the token company', async () => {
       request.headers.companyid = 'company-2';
-      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', companyId: 'company-1' });
+      jwtService.verifyAsync.mockResolvedValueOnce({
+        sub: 'u',
+        typ: 'access',
+        companyId: 'company-1',
+      });
 
       await expect(authGuard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
       expect(request.companyId).toBeUndefined();
@@ -119,6 +131,17 @@ describe('AuthGuard', () => {
     expect(await rejection()).toEqual({ code: 401, icTrace: 'T002', message: 'Token Invalid' });
     expect(request.auth).toBeUndefined();
   });
+
+  it.each([['refresh'], [undefined]])(
+    'rejects with T002 when the token type is %s',
+    async (typ) => {
+      request.headers.authorization = 'Bearer wrong-type-token';
+      jwtService.verifyAsync.mockResolvedValueOnce({ sub: 'u', typ, companyId: 'company-1' });
+
+      expect(await rejection()).toEqual({ code: 401, icTrace: 'T002', message: 'Token Invalid' });
+      expect(request.auth).toBeUndefined();
+    },
+  );
 
   it('rejects with T002 when the token is expired', async () => {
     request.headers.authorization = 'Bearer expired-token';

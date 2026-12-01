@@ -13,7 +13,7 @@ import { MailerService } from '@nestjs-modules/mailer';
 import * as bcrypt from 'bcrypt';
 import { CompanyServiceInterface } from '../companies/interfaces/company.service.interface';
 import { PersonServiceInterface } from '../persons/interfaces/person.service.interface';
-import { UserType } from 'src/shared/utils/constants';
+import { TokenType, UserType } from 'src/shared/utils/constants';
 import { PhoneServiceInterface, PhoneType } from '../phones';
 import { Jwt } from 'src/shared/interfaces';
 
@@ -75,8 +75,14 @@ export class AuthService implements AuthServiceInterface {
       master: false,
     };
 
-    const accessToken = this.jwtService.sign(payload, { expiresIn: '1d' }); // TODO: remove expiration time
-    const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+    const accessToken = this.jwtService.sign(
+      { ...payload, typ: TokenType.ACCESS },
+      { expiresIn: '1d' }, // TODO: remove expiration time
+    );
+    const refreshToken = this.jwtService.sign(
+      { ...payload, typ: TokenType.REFRESH },
+      { expiresIn: '7d' },
+    );
     const expiresIn = 3600;
 
     return {
@@ -212,7 +218,10 @@ export class AuthService implements AuthServiceInterface {
     this.logger.debug('AuthService.refreshToken: Called');
 
     try {
-      const decoded = this.jwtService.verify(inputRefreshToken);
+      const decoded = this.jwtService.verify<Jwt>(inputRefreshToken);
+      if (decoded.typ !== TokenType.REFRESH) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
 
       const user = await this.usersService.findById(decoded.sub);
       if (!user) {
@@ -248,8 +257,14 @@ export class AuthService implements AuthServiceInterface {
         master: false,
       };
 
-      const accessToken = this.jwtService.sign(payload, { expiresIn: '1h' });
-      const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+      const accessToken = this.jwtService.sign(
+        { ...payload, typ: TokenType.ACCESS },
+        { expiresIn: '1h' },
+      );
+      const refreshToken = this.jwtService.sign(
+        { ...payload, typ: TokenType.REFRESH },
+        { expiresIn: '7d' },
+      );
       const expiresIn = 3600;
 
       return {

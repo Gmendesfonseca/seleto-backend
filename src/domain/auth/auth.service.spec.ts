@@ -92,8 +92,16 @@ describe('AuthService', () => {
         profile: person,
         config: expectedConfig,
       };
-      expect(jwtService.sign).toHaveBeenNthCalledWith(1, expectedPayload, { expiresIn: '1d' });
-      expect(jwtService.sign).toHaveBeenNthCalledWith(2, expectedPayload, { expiresIn: '7d' });
+      expect(jwtService.sign).toHaveBeenNthCalledWith(
+        1,
+        { ...expectedPayload, typ: 'access' },
+        { expiresIn: '1d' },
+      );
+      expect(jwtService.sign).toHaveBeenNthCalledWith(
+        2,
+        { ...expectedPayload, typ: 'refresh' },
+        { expiresIn: '7d' },
+      );
       expect(result).toEqual({
         accessToken: 'token-1d',
         refreshToken: 'token-7d',
@@ -341,7 +349,7 @@ describe('AuthService', () => {
 
   describe('refreshToken', () => {
     it('issues a new session for the user in the refresh token', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'user-1' });
+      jwtService.verify.mockReturnValue({ sub: 'user-1', typ: 'refresh' });
       usersService.findById.mockResolvedValue(personUser);
       personService.findByUserId.mockResolvedValue(person);
 
@@ -351,10 +359,19 @@ describe('AuthService', () => {
       expect(usersService.findById).toHaveBeenCalledWith('user-1');
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ sub: 'user-1', profileId: 'person-1', companyId: null }),
+        expect.objectContaining({
+          sub: 'user-1',
+          typ: 'access',
+          profileId: 'person-1',
+          companyId: null,
+        }),
         { expiresIn: '1h' },
       );
-      expect(jwtService.sign).toHaveBeenNthCalledWith(2, expect.anything(), { expiresIn: '7d' });
+      expect(jwtService.sign).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ typ: 'refresh' }),
+        { expiresIn: '7d' },
+      );
       expect(result).toEqual({
         accessToken: 'token-1h',
         refreshToken: 'token-7d',
@@ -370,6 +387,17 @@ describe('AuthService', () => {
       });
     });
 
+    it.each([['access'], [undefined]])('rejects a token whose type is %s', async (typ) => {
+      jwtService.verify.mockReturnValue({ sub: 'user-1', typ });
+
+      await expect(service.refreshToken('wrong-type')).rejects.toThrow(
+        new UnauthorizedException('Invalid refresh token'),
+      );
+
+      expect(usersService.findById).not.toHaveBeenCalled();
+      expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
     it('rejects a token that fails verification', async () => {
       jwtService.verify.mockImplementation(() => {
         throw new Error('jwt expired');
@@ -383,7 +411,7 @@ describe('AuthService', () => {
     });
 
     it('rejects a token whose user no longer exists', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'ghost' });
+      jwtService.verify.mockReturnValue({ sub: 'ghost', typ: 'refresh' });
       usersService.findById.mockResolvedValue(null);
 
       await expect(service.refreshToken('orphan')).rejects.toThrow(
@@ -394,7 +422,7 @@ describe('AuthService', () => {
     });
 
     it('reports a missing profile as an invalid refresh token', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'user-2' });
+      jwtService.verify.mockReturnValue({ sub: 'user-2', typ: 'refresh' });
       usersService.findById.mockResolvedValue(companyUser);
       companyService.findByUserId.mockResolvedValue(null);
 
