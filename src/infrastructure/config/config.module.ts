@@ -35,13 +35,13 @@ type DatabaseProperties = {
   DB_AUTO_LOAD_MODELS: boolean;
 };
 
-type QueueProperties = {
+type RedisProperties = {
   REDIS_HOST: string;
   REDIS_PORT: number;
 };
 
 type NotificationProperties = {
-  NOTIFICATIONS_OWNER: 'nest' | 'both' | 'elixir';
+  OUTBOX_RELAY_ENABLED?: string;
   SQS_ENDPOINT: string;
   SQS_REGION: string;
   SQS_QUEUE_URL: string;
@@ -49,7 +49,7 @@ type NotificationProperties = {
 
 export type ConfigProperties = DatabaseProperties &
   ApplicationProperties &
-  QueueProperties &
+  RedisProperties &
   NotificationProperties;
 
 const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
@@ -112,12 +112,12 @@ const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   FRONTEND_URL: Joi.string().uri().required(),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().integer().required(),
-  NOTIFICATIONS_OWNER: Joi.string().valid('nest', 'both', 'elixir').default('nest'),
+  OUTBOX_RELAY_ENABLED: Joi.string().valid('true', 'false').optional(),
   SQS_ENDPOINT: Joi.string().uri().allow('').optional(),
   SQS_REGION: Joi.string().default('us-east-1'),
   SQS_QUEUE_URL: Joi.string()
     .uri()
-    .when('NOTIFICATIONS_OWNER', { is: Joi.valid('both', 'elixir'), then: Joi.required() }),
+    .when('OUTBOX_RELAY_ENABLED', { is: 'true', then: Joi.required() }),
 };
 
 @Module({

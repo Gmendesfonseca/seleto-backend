@@ -1,4 +1,3 @@
-export const CANDIDATE_NOTIFICATIONS_QUEUE = 'candidate-notifications';
 export const STEP_CHANGED_EVENT = 'application.step_changed';
 
 export interface StepChangedPayload {

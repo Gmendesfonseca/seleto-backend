@@ -1,18 +1,14 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectQueue } from '@nestjs/bullmq';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { SpanKind } from '@opentelemetry/api';
-import { Queue } from 'bullmq';
 import { Sequelize } from 'sequelize-typescript';
 import { currentTraceparent, withSpan } from '../../infrastructure/tracing/trace-context';
 import { SqsNotificationPublisher } from './sqs-notification.publisher';
 import { OutboxEvent } from './outbox-event.model';
-import { CANDIDATE_NOTIFICATIONS_QUEUE, NotificationJobData } from './outbox.constants';
+import { NotificationJobData } from './outbox.constants';
 
 const BATCH_SIZE = 50;
-
-type NotificationsOwner = 'nest' | 'both' | 'elixir';
 
 @Injectable()
 export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
@@ -22,7 +18,6 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     @InjectModel(OutboxEvent) private readonly model: typeof OutboxEvent,
-    @InjectQueue(CANDIDATE_NOTIFICATIONS_QUEUE) private readonly queue: Queue,
     @InjectConnection() private readonly sequelize: Sequelize,
     private readonly config: ConfigService,
     private readonly sqs: SqsNotificationPublisher,
@@ -55,13 +50,11 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Locks a batch of unpublished rows, sends each one to the targets of NOTIFICATIONS_OWNER
-   * (BullMQ, SQS or both) and marks it published only after every target accepted it, all in one
-   * transaction. A failure or crash before commit re-publishes the row on the next poll; the job
-   * id is the outbox id, and the consumers deduplicate the rest.
+   * Locks a batch of unpublished rows, sends each one to SQS and marks it published only after
+   * SQS accepted it, all in one transaction. A failure or crash before commit re-publishes the row
+   * on the next poll; the consumer deduplicates on the outbox id.
    */
   async relayBatch(): Promise<number> {
-    const owner = this.config.get<NotificationsOwner>('NOTIFICATIONS_OWNER') ?? 'nest';
     return this.sequelize.transaction(async (transaction) => {
       const rows = await this.model.findAll({
         where: { publishedAt: null },
@@ -87,12 +80,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
               payload: row.payload as unknown as NotificationJobData['payload'],
               traceparent: currentTraceparent() ?? row.traceparent,
             };
-            if (owner !== 'elixir') {
-              await this.queue.add(row.eventType, data, { jobId: row.id });
-            }
-            if (owner !== 'nest') {
-              await this.sqs.publish(data);
-            }
+            await this.sqs.publish(data);
           },
         );
         await row.update({ publishedAt: new Date() }, { transaction });

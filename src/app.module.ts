@@ -22,7 +22,6 @@ import { MatchingModule } from './domain/matching/matching.module';
 
 import { I18nModule } from './infrastructure/config/i18n.module';
 import { LimitModule } from './infrastructure/config/limit.module';
-import { QueueModule } from './infrastructure/config/queue.module';
 import { HealthModule } from './infrastructure/health/health.module';
 import { DatabaseModule } from './infrastructure/config/database.module';
 
@@ -38,7 +37,6 @@ import { MailerModule } from './domain/mailers/mailer.module';
     AuthModule,
     DatabaseModule,
     HealthModule,
-    QueueModule,
     I18nModule,
     UsersModule,
     MailerModule,
