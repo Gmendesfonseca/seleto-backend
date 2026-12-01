@@ -35,7 +35,6 @@ import { PersonCompetence } from 'src/domain/persons/person-competence.model';
 import { VacancyCompetenceRequirement } from 'src/domain/competences/vacancy-competence-requirement.model';
 
 import { OutboxEvent } from '../../domain/outbox/outbox-event.model';
-import { ProcessedEvent } from '../../domain/outbox/processed-event.model';
 
 export const models = [
   User,
@@ -68,7 +67,6 @@ export const models = [
   CandidateVacancyMatch,
   VacancyCompetenceRequirement,
   OutboxEvent,
-  ProcessedEvent,
 ];
 
 @Module({
