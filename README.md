@@ -207,7 +207,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-12 | Live application status: the Elixir service pushes `application_status_changed` over Phoenix Channels (JWT auth, company topic, broadcast after commit), the ranking shows a Status column that updates in place, and `step_changed` carries `companyId` and `personId`. See ADR 0006 | Recruiters had to reload to see a step move; the service already saw every change | status visible after reload → pushed in place; `demo-smoke.sh` checks the broadcast and a refused foreign join, `demo-chaos.sh` kills the notifications container mid-flight and checks one email per outbox id |
 | 2026-12 | Access and refresh tokens are no longer interchangeable: `typ` claim set at signing, the auth guard accepts only `access`, `/auth/refresh` accepts only `refresh` | A stolen refresh token granted 7 days of API access, and an access token could be sent to `/auth/refresh` to mint new sessions | Refresh token on a protected route: 200 → 401; access token at `/auth/refresh`: 200 → 401; tokens without `typ` are rejected, so sessions issued before this change must sign in again |
 
-Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
+Archive: pre-2026 planning documents are kept in [`docs/archive`](docs/archive) for history only.
 
 ## Credits
 
