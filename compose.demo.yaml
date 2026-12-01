@@ -131,6 +131,8 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       FROM_EMAIL: noreply@seleto.example.com
+      JWT_SECRET: demo-only-not-a-secret
+      SOCKET_ALLOWED_ORIGINS: http://localhost:15173
       OTEL_SERVICE_NAME: seleto-notifications
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
@@ -201,6 +203,7 @@ services:
       SELETO_API_INTERNAL_URL: http://api:5000/api/v1
       SELETO_LOGIN_EMAIL: talent@acme.example.com
       SELETO_LOGIN_PASSWORD: demo-only-not-a-secret
+      SELETO_NOTIFICATIONS_SOCKET_URL: ws://localhost:15400/socket
     ports:
       - "127.0.0.1:15173:80"
     depends_on:
