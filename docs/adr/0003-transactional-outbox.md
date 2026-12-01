@@ -1,6 +1,6 @@
 # 0003. Transactional outbox for candidate notifications
 
-Status: accepted (2026-11-30)
+Status: Superseded by [ADR 0005](0005-elixir-owns-notifications.md) (consumer moved to seleto-notifications over SQS). The outbox write and relay still stand; the BullMQ consumer and the backend `processed_events` table described below were removed. Kept as history.
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0004. Strangle notifications into a separate service over SQS
 
-Status: accepted (2026-11-30); completed by [ADR 0005](0005-elixir-owns-notifications.md)
+Status: accepted (2026-11-30); completed by [ADR 0005](0005-elixir-owns-notifications.md). `NOTIFICATIONS_OWNER` and the BullMQ path described below no longer exist; kept as history
 
 ## Context
 
