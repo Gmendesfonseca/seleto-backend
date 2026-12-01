@@ -40,7 +40,17 @@ type QueueProperties = {
   REDIS_PORT: number;
 };
 
-export type ConfigProperties = DatabaseProperties & ApplicationProperties & QueueProperties;
+type NotificationProperties = {
+  NOTIFICATIONS_OWNER: 'nest' | 'both' | 'elixir';
+  SQS_ENDPOINT: string;
+  SQS_REGION: string;
+  SQS_QUEUE_URL: string;
+};
+
+export type ConfigProperties = DatabaseProperties &
+  ApplicationProperties &
+  QueueProperties &
+  NotificationProperties;
 
 const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   DRIVE_DISK: Joi.string().valid('local', 's3').default('local'),
@@ -102,6 +112,12 @@ const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   FRONTEND_URL: Joi.string().uri().required(),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().integer().required(),
+  NOTIFICATIONS_OWNER: Joi.string().valid('nest', 'both', 'elixir').default('nest'),
+  SQS_ENDPOINT: Joi.string().uri().allow('').optional(),
+  SQS_REGION: Joi.string().default('us-east-1'),
+  SQS_QUEUE_URL: Joi.string()
+    .uri()
+    .when('NOTIFICATIONS_OWNER', { is: Joi.valid('both', 'elixir'), then: Joi.required() }),
 };
 
 @Module({

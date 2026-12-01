@@ -6,10 +6,13 @@ import { SpanKind } from '@opentelemetry/api';
 import { Queue } from 'bullmq';
 import { Sequelize } from 'sequelize-typescript';
 import { currentTraceparent, withSpan } from '../../infrastructure/tracing/trace-context';
+import { SqsNotificationPublisher } from './sqs-notification.publisher';
 import { OutboxEvent } from './outbox-event.model';
 import { CANDIDATE_NOTIFICATIONS_QUEUE, NotificationJobData } from './outbox.constants';
 
 const BATCH_SIZE = 50;
+
+type NotificationsOwner = 'nest' | 'both' | 'elixir';
 
 @Injectable()
 export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
@@ -22,6 +25,7 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
     @InjectQueue(CANDIDATE_NOTIFICATIONS_QUEUE) private readonly queue: Queue,
     @InjectConnection() private readonly sequelize: Sequelize,
     private readonly config: ConfigService,
+    private readonly sqs: SqsNotificationPublisher,
   ) {}
 
   onModuleInit(): void {
@@ -51,11 +55,13 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Locks a batch of unpublished rows, enqueues each one and marks it published, all in one
-   * transaction. A crash after enqueueing but before commit re-publishes the row on the next
-   * poll; the job id is the outbox id, and the consumer deduplicates the rest.
+   * Locks a batch of unpublished rows, sends each one to the targets of NOTIFICATIONS_OWNER
+   * (BullMQ, SQS or both) and marks it published only after every target accepted it, all in one
+   * transaction. A failure or crash before commit re-publishes the row on the next poll; the job
+   * id is the outbox id, and the consumers deduplicate the rest.
    */
   async relayBatch(): Promise<number> {
+    const owner = this.config.get<NotificationsOwner>('NOTIFICATIONS_OWNER') ?? 'nest';
     return this.sequelize.transaction(async (transaction) => {
       const rows = await this.model.findAll({
         where: { publishedAt: null },
@@ -81,7 +87,12 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
               payload: row.payload as unknown as NotificationJobData['payload'],
               traceparent: currentTraceparent() ?? row.traceparent,
             };
-            await this.queue.add(row.eventType, data, { jobId: row.id });
+            if (owner !== 'elixir') {
+              await this.queue.add(row.eventType, data, { jobId: row.id });
+            }
+            if (owner !== 'nest') {
+              await this.sqs.publish(data);
+            }
           },
         );
         await row.update({ publishedAt: new Date() }, { transaction });
