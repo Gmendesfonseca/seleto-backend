@@ -170,7 +170,7 @@ One request is one trace across the queue and two services: HTTP request, databa
 
 The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
 
-- **Auth tokens:** a refresh token is accepted as an access token, refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
+- **Auth tokens:** access and refresh tokens are told apart by a `typ` claim (`access` / `refresh`), but refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
 - **Ownership not yet enforced** on users, companies, persons (`GET`), applications by id, steps, process templates, phones, addresses, recruitment, `POST /matching/recalculate/:matchId`, and dashboard aggregates for person tokens.
 - Signup with a duplicate CNPJ returns 500 instead of 409, and signup is not transactional (it can leave an orphan user).
 - `/health` requires auth.
@@ -188,7 +188,7 @@ This is the honest v1 baseline the evolution log starts from:
 - No OpenAPI/Swagger contract (added in the 2026-11 OpenAPI milestone, see the log).
 - MongoDB is provisioned in `compose.yaml` but not used by the code yet.
 - End-to-end specs mount controllers with mocked services; there is no end-to-end run against a real database yet.
-- Auth hardening is pending: access and refresh tokens share a secret and payload, password-reset secrets do not expire, and forgot-password reveals whether an email exists.
+- Auth hardening is pending: both token types still share one signing secret (a separate refresh secret would be stronger), password-reset secrets do not expire, and forgot-password reveals whether an email exists.
 
 ## Evolution log
 
@@ -205,6 +205,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-12 | Notifications strangler, step 1: the relay also publishes to SQS behind `NOTIFICATIONS_OWNER`, consumed by the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications). See ADR 0004 | Notifications move out of the monolith without a big-bang cutover: both senders run side by side until their emails are proven identical | one sender (Nest/BullMQ) → two senders in the demo (`NOTIFICATIONS_OWNER=both`); `demo-smoke.sh` asserts both emailed the same outbox event with identical subject, recipient, text and HTML |
 | 2026-12 | Notifications strangler, end: the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
 | 2026-12 | Live application status: the Elixir service pushes `application_status_changed` over Phoenix Channels (JWT auth, company topic, broadcast after commit), the ranking shows a Status column that updates in place, and `step_changed` carries `companyId` and `personId`. See ADR 0006 | Recruiters had to reload to see a step move; the service already saw every change | status visible after reload → pushed in place; `demo-smoke.sh` checks the broadcast and a refused foreign join, `demo-chaos.sh` kills the notifications container mid-flight and checks one email per outbox id |
+| 2026-12 | Access and refresh tokens are no longer interchangeable: `typ` claim set at signing, the auth guard accepts only `access`, `/auth/refresh` accepts only `refresh` | A stolen refresh token granted 7 days of API access, and an access token could be sent to `/auth/refresh` to mint new sessions | Refresh token on a protected route: 200 → 401; access token at `/auth/refresh`: 200 → 401; tokens without `typ` are rejected, so sessions issued before this change must sign in again |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 
