@@ -22,11 +22,11 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 |---|---|
 | [Swagger UI](http://localhost:15000/docs) | The OpenAPI contract (`openapi.json`, checked by `npm run openapi:check`). Get a token from `POST /auth/signin` with the demo login below, click Authorize and try `GET /vacancies/{id}/best-candidates` |
 | [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host loading an Rsbuild remote. Open "Vacancy ranking" for the seeded vacancy |
-| [Mailpit](http://localhost:15025) | The email the candidate got when the seed moved Ana Ribeiro's application to "interview", twice: once from Nest and once from the Elixir service (header `X-Seleto-Sender`), because the demo runs the notifications parity window |
-| [Jaeger](http://localhost:15686) | Service `seleto-backend`, operation `PUT`: one trace from the HTTP request through the outbox relay and the queue consumer to the SMTP send |
+| [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
+| [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
 | [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
-| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler |
+| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications |
 
 Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
 
@@ -85,7 +85,7 @@ A modular NestJS monolith. Each business area under `src/domain/` (vacancies, st
 |---|---|
 | Runtime | Node.js, NestJS 11 (SWC builder) |
 | Relational data | PostgreSQL 15 via Sequelize, versioned migrations in `migrations/` |
-| Cache / queue | Redis 7; BullMQ queue consumed by the candidate notification worker (see Async notifications) |
+| Cache / queue | Redis 7, used by the health check; notifications go over SQS (see Async notifications) |
 | Protection | Global rate limiting (Nest throttler guard), guard-based authorization |
 | Ops | Health check module, Docker Compose for local stack |
 
@@ -108,7 +108,7 @@ npm run test:e2e          # end-to-end, every module plus the IDOR suite
 
 ## Async notifications
 
-When a company moves an application to another status (the candidate's step in the process), the candidate gets an email. The change and the event are written in one database transaction (transactional outbox); a relay publishes the event to a BullMQ queue and a consumer sends the email. The consumer is idempotent, so retries and duplicate deliveries send one email. See [ADR 0003](docs/adr/0003-transactional-outbox.md).
+When a company moves an application to another status (the candidate's step in the process), the candidate gets an email. The change and the event are written in one database transaction (transactional outbox); a relay publishes the event to an SQS queue and the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) sends the email. That service is idempotent per outbox id, so retries and duplicate deliveries send one email. See [ADR 0003](docs/adr/0003-transactional-outbox.md) and [ADR 0005](docs/adr/0005-elixir-owns-notifications.md).
 
 ```mermaid
 sequenceDiagram
@@ -116,20 +116,20 @@ sequenceDiagram
     participant A as API
     participant DB as Postgres
     participant R as Outbox relay
-    participant Q as BullMQ (Redis)
-    participant W as Consumer
+    participant Q as SQS
+    participant W as Elixir service
     participant M as SMTP (Mailpit)
     C->>A: PUT /applications/:id {status}
     A->>DB: BEGIN; UPDATE applications; INSERT outbox_events (+traceparent); COMMIT
     loop every second
         R->>DB: SELECT unpublished FOR UPDATE SKIP LOCKED
-        R->>Q: add job (jobId = outbox id, traceparent)
+        R->>Q: send message (outbox id, traceparent)
         R->>DB: mark published_at
     end
-    Q->>W: job
-    W->>DB: BEGIN; claim processed_events(outbox_id)
+    Q->>W: message
+    W->>W: BEGIN; claim processed_events(outbox_id) in its own database
     W->>M: send email
-    W->>DB: COMMIT
+    W->>W: COMMIT
 ```
 
 Run it locally (all optional services are local-only):
@@ -144,23 +144,23 @@ npm run migrate && npm run start:dev
 
 Move a status, then open Mailpit at http://localhost:8025 for the email and Jaeger at http://localhost:16686 for the trace. Tracing is off unless `OTEL_TRACING_ENABLED=true`, and the relay can be turned off with `OUTBOX_RELAY_ENABLED=false`.
 
-### Moving notifications to another service
+### Notification delivery
 
-`NOTIFICATIONS_OWNER` decides where the relay sends each outbox row. The row is marked published only after every target for the mode accepted it; if one fails, the row is retried on the next poll, so consumers must deduplicate. See [ADR 0004](docs/adr/0004-strangle-notifications.md).
+The relay sends each outbox row to SQS and marks it published only after SQS accepted it; if the send fails, the row is retried on the next poll, so the consumer deduplicates on the outbox id. The Elixir service is the only sender. See [ADR 0004](docs/adr/0004-strangle-notifications.md) for the migration and [ADR 0005](docs/adr/0005-elixir-owns-notifications.md) for where it ended.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NOTIFICATIONS_OWNER` | `nest` | `nest`: BullMQ only. `both`: BullMQ and SQS (parity window, two emails per event). `elixir`: SQS only |
-| `SQS_QUEUE_URL` | none | Required when the owner is `both` or `elixir` |
+| `OUTBOX_RELAY_ENABLED` | enabled | `false` turns the relay off. `SQS_QUEUE_URL` is required when it is `true` |
+| `SQS_QUEUE_URL` | none | URL of the `seleto-candidate-notifications` queue |
 | `SQS_REGION` | `us-east-1` | Region of the queue |
 | `SQS_ENDPOINT` | unset | Endpoint override for an emulator; leave empty for AWS |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | none | Standard SDK credentials (dummy values for an emulator) |
 
-The message body is the job data as JSON (`outboxId`, `eventType`, `payload`, `traceparent`). Emails sent by this service carry `X-Seleto-Outbox-Id` and `X-Seleto-Sender: nest` headers, so the two senders can be compared in Mailpit.
+The message body is JSON (`outboxId`, `eventType`, `payload`, `traceparent`). Emails carry `X-Seleto-Outbox-Id` and `X-Seleto-Sender: elixir` headers.
 
-One request is one trace across the queue: HTTP request, database transaction, relay, job, consumer, SMTP. The trace context is stored in the outbox row and the job payload.
+One request is one trace across the queue and two services: HTTP request, database transaction, relay (`outbox.relay publish`) in `seleto-backend`, then `sqs process candidate-notification` and `smtp send` in `seleto-notifications`. The trace context is stored in the outbox row and the message body.
 
-![A single Jaeger trace from the PUT request through the relay and the consumer to the SMTP send](docs/img/async-notifications-jaeger-trace.png)
+![A single Jaeger trace from the PUT request through the relay and the Elixir consumer to the SMTP send](docs/img/async-notifications-jaeger-trace.png)
 
 ## Known gaps (tracked for the next milestone)
 
@@ -183,7 +183,6 @@ This is the honest v1 baseline the evolution log starts from:
 
 - No OpenAPI/Swagger contract (added in the 2026-11 OpenAPI milestone, see the log).
 - MongoDB is provisioned in `compose.yaml` but not used by the code yet.
-- The Bull queue module is configured, but no queue is registered or consumed yet.
 - End-to-end specs mount controllers with mocked services; there is no end-to-end run against a real database yet.
 - Auth hardening is pending: access and refresh tokens share a secret and payload, password-reset secrets do not expire, and forgot-password reveals whether an email exists.
 
@@ -200,6 +199,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Terraform for the whole stack (VPC, ALB, ECS Fargate, RDS, ElastiCache, SQS, ECR), applied against a local AWS emulator, with `terraform test` and a cost estimate. See `infra/` and ADR 0002 | The infrastructure only existed in prose, and the project allows no real cloud spend or credentials | no infra code → 1 module + 1 local env; 17 plan-time tests with a mock provider; full apply and destroy on Floci; real-deployment estimate about $102/month |
 | 2026-11 | Reviewer demo: one `docker compose -f compose.demo.yaml up -d --build` runs the API, ranking UI, Mailpit and Jaeger, seeded, with a smoke script | A reviewer should see the ranking, the email and the cross-queue trace without wiring four repos and services by hand | manual setup of 5 services and 2 repos → 1 command, 9 URL checks in `scripts/demo-smoke.sh` |
 | 2026-12 | Notifications strangler, step 1: the relay also publishes to SQS behind `NOTIFICATIONS_OWNER`, consumed by the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications). See ADR 0004 | Notifications move out of the monolith without a big-bang cutover: both senders run side by side until their emails are proven identical | one sender (Nest/BullMQ) → two senders in the demo (`NOTIFICATIONS_OWNER=both`); `demo-smoke.sh` asserts both emailed the same outbox event with identical subject, recipient, text and HTML |
+| 2026-12 | Notifications strangler, end: the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 

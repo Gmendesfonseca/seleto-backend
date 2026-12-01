@@ -1,6 +1,6 @@
 # 0004. Strangle notifications into a separate service over SQS
 
-Status: accepted (2026-11-30)
+Status: accepted (2026-11-30); completed by [ADR 0005](0005-elixir-owns-notifications.md)
 
 ## Context
 
@@ -32,4 +32,4 @@ Candidate emails are sent by a BullMQ consumer inside this API (ADR 0003). Notif
 ## Not done
 
 - No dead-letter queue configuration; it belongs to the queue's provisioning.
-- No removal of the BullMQ consumer yet.
+- No removal of the BullMQ consumer yet (done in ADR 0005).
