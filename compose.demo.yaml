@@ -118,7 +118,7 @@ services:
   notifications:
     build:
       # Pinned seleto-notifications commit; NOTIFICATIONS_CONTEXT overrides it with a local checkout.
-      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#7e34b74ecd21060892eebebb03085644f4166500}
+      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#9895590e46d1c8bc607cefcff837b99613ed90b8}
     image: seleto-demo-notifications:local
     environment:
       DATABASE_URL: ecto://notifications:demo-only-not-a-secret@notifications-db/seleto_notifications
@@ -194,9 +194,9 @@ services:
 
   mfe:
     build:
-      # Single line to update: replace eb96aa190b9e9662fa72ff6c665d4fba1abf5240 with the pushed seleto-mfe commit.
+      # Single line to update: replace fdd4833b5b461ba73cd6e19b1761204ccac71710 with the pushed seleto-mfe commit.
       # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
-      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#661e4f5138e7bbefa12b7c8fc076782bc0747f7c}
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#fdd4833b5b461ba73cd6e19b1761204ccac71710}
     image: seleto-demo-mfe:local
     environment:
       SELETO_API_URL: http://localhost:15000/api/v1
