@@ -1,4 +1,4 @@
-# Reviewer demo: API, ranking UI, Mailpit and Jaeger from one command.
+# Reviewer demo: API, ranking UI, Mailpit, Jaeger and the Elixir notifications service from one command.
 #   docker compose -f compose.demo.yaml up -d --build
 # Separate from compose.yaml (the dev stack) so the two never share containers, volumes or ports.
 # Everything is published on 127.0.0.1 in the 15xxx range. All credentials are demo-only.
@@ -34,6 +34,13 @@ x-api-env: &api-env
   OTEL_TRACING_ENABLED: "true"
   OTEL_SERVICE_NAME: seleto-backend
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  # Parity window: Nest (BullMQ) and the Elixir service (SQS) both email; demo-smoke.sh compares them.
+  NOTIFICATIONS_OWNER: both
+  SQS_ENDPOINT: http://floci:4566
+  SQS_REGION: us-east-1
+  SQS_QUEUE_URL: &sqs-queue-url http://floci:4566/000000000000/seleto-candidate-notifications
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
 
 services:
   postgres:
@@ -78,6 +85,64 @@ services:
       timeout: 3s
       retries: 20
 
+  floci:
+    image: floci/floci:2.5.0
+    ports:
+      - "127.0.0.1:15566:4566"
+
+  queue-init:
+    image: amazon/aws-cli:2.40.3
+    depends_on:
+      - floci
+    restart: "no"
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://floci:4566 sqs list-queues >/dev/null 2>&1; do sleep 1; done
+        aws --endpoint-url http://floci:4566 sqs create-queue --queue-name seleto-candidate-notifications
+
+  notifications-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: seleto_notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: demo-only-not-a-secret
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications -d seleto_notifications"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  notifications:
+    build:
+      # Pinned seleto-notifications commit; NOTIFICATIONS_CONTEXT overrides it with a local checkout.
+      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#2e2ecaf28ce55444f6019d5055d0df81423206cc}
+    image: seleto-demo-notifications:local
+    environment:
+      DATABASE_URL: ecto://notifications:demo-only-not-a-secret@notifications-db/seleto_notifications
+      SECRET_KEY_BASE: demo-only-not-a-secret-demo-only-not-a-secret-demo-only-not-a-secret
+      SQS_QUEUE_URL: *sqs-queue-url
+      SQS_ENDPOINT: http://floci:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      FROM_EMAIL: noreply@seleto.example.com
+    ports:
+      - "127.0.0.1:15400:4000"
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+      queue-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+
   migrate:
     build: *api-build
     image: seleto-demo-api:local
@@ -104,6 +169,8 @@ services:
         condition: service_healthy
       jaeger:
         condition: service_healthy
+      queue-init:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/docs"]
       interval: 3s

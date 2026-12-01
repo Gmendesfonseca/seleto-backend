@@ -76,6 +76,19 @@ describe('CandidateNotificationProcessor', () => {
     );
   });
 
+  it('tags the email with the outbox id and the sender, leaving the content unchanged', async () => {
+    await processor.process(makeJob('evt-9'));
+
+    expect(mailer.sendMail).toHaveBeenCalledWith({
+      from: 'noreply@seleto.test',
+      to: 'ana@example.com',
+      subject: 'Your application for Backend Engineer was updated',
+      text: 'Hi Ana, your application for Backend Engineer moved from "pending" to "interview".',
+      html: '<p>Hi Ana, your application for Backend Engineer moved from &#34;pending&#34; to &#34;interview&#34;.</p>',
+      headers: { 'X-Seleto-Outbox-Id': 'evt-9', 'X-Seleto-Sender': 'nest' },
+    });
+  });
+
   it('sends exactly one email when the same event is delivered twice', async () => {
     await processor.process(makeJob('evt-1'));
     await processor.process(makeJob('evt-1'));

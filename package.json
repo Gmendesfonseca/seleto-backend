@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.842.x",
+    "@aws-sdk/client-sqs": "3.1169.0",
     "@aws-sdk/s3-request-presigner": "^3.842.x",
     "@nestjs-modules/mailer": "^2.0.x",
     "@nestjs/bull": "^11.0.x",

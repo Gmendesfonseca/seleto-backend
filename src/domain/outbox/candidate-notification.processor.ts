@@ -59,6 +59,7 @@ export class CandidateNotificationProcessor extends WorkerHost {
               text: `Hi ${payload.candidateName}, ${body}`,
               // An html body also makes the mailer skip its template adapter.
               html: `<p>Hi ${escapeHtml(payload.candidateName)}, ${escapeHtml(body)}</p>`,
+              headers: { 'X-Seleto-Outbox-Id': outboxId, 'X-Seleto-Sender': 'nest' },
             }),
           );
         });
