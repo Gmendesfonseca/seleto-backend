@@ -7,8 +7,8 @@ export function defineUserFactory(factory: typeof FactoryGirl) {
     id: faker.string.uuid(),
     password: faker.internet.password(),
     isVerified: faker.datatype.boolean(),
-    username: faker.internet.username({ firstName: 'incicle' }),
-    email: faker.internet.email({ firstName: 'incicle' }),
+    username: faker.internet.username({ firstName: 'seleto' }),
+    email: faker.internet.email({ firstName: 'seleto' }),
     status: 'ACTIVE',
     type: faker.helpers.arrayElement(['PERSON', 'COMPANY']),
   }));
