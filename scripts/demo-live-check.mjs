@@ -31,7 +31,9 @@ class Channel {
   #ref = 0;
 
   static async connect(token) {
-    const socket = new WebSocket(`${SOCKET}/websocket?vsn=2.0.0&token=${encodeURIComponent(token)}`);
+    const socket = new WebSocket(
+      `${SOCKET}/websocket?vsn=2.0.0&token=${encodeURIComponent(token)}`,
+    );
     await new Promise((resolve, reject) => {
       socket.addEventListener('open', resolve, { once: true });
       socket.addEventListener('error', () => reject(new Error('socket connection failed')), {
@@ -98,7 +100,12 @@ async function context() {
   const { companyId } = claims(token);
   const [vacancy] = (await api('GET', '/vacancies', undefined, token)).data ?? [];
   if (!vacancy) throw new Error('the demo company has no vacancy: is the seed done?');
-  const { data: applications } = await api('GET', `/vacancies/${vacancy.id}/applications`, undefined, token);
+  const { data: applications } = await api(
+    'GET',
+    `/vacancies/${vacancy.id}/applications`,
+    undefined,
+    token,
+  );
   if (!applications?.length) throw new Error('the demo vacancy has no application');
   return { token, companyId, application: applications[0] };
 }
@@ -109,7 +116,8 @@ async function checkBroadcast({ token, companyId, application }, expectedApplica
   const channel = await Channel.connect(token);
   try {
     const reply = await channel.join(`company:${companyId}`);
-    if (reply.status !== 'ok') throw new Error(`joining the own company topic failed: ${JSON.stringify(reply)}`);
+    if (reply.status !== 'ok')
+      throw new Error(`joining the own company topic failed: ${JSON.stringify(reply)}`);
     const status = nextStatus(application.status);
     const event = channel.waitFor(
       ({ event: name, payload }) =>
@@ -118,7 +126,8 @@ async function checkBroadcast({ token, companyId, application }, expectedApplica
     );
     await api('PUT', `/applications/${application.id}`, { status }, token);
     const { payload } = await event;
-    if (payload.status !== status) throw new Error(`event carries ${payload.status}, expected ${status}`);
+    if (payload.status !== status)
+      throw new Error(`event carries ${payload.status}, expected ${status}`);
     return `application_status_changed for ${payload.applicationId}: ${payload.previousStatus} -> ${payload.status}`;
   } finally {
     channel.close();
