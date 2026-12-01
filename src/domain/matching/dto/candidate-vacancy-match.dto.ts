@@ -50,4 +50,5 @@ export class RankedCandidateMatchDto {
   candidateName: string | null;
   /** Title of the vacancy the match belongs to */
   vacancyTitle: string | null;
+  applicationStatus: string | null;
 }

@@ -24,9 +24,11 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 | [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host loading an Rsbuild remote. Open "Vacancy ranking" for the seeded vacancy |
 | [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
 | [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
+| [Ranking UI](http://localhost:15173), live status | Open the ranking and change an application's status (Swagger `PUT /applications/{id}` or `node scripts/demo-live-check.mjs`): the Status column updates in place and the indicator reads `live`, over a Phoenix Channels socket from the notifications service ([ADR 0006](docs/adr/0006-live-status-over-phoenix-channels.md)) |
+| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (about 15 seconds; CI runs it after the smoke) |
 | [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
-| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications |
+| [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications, live status over Phoenix Channels |
 
 Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
 
@@ -156,6 +158,8 @@ The relay sends each outbox row to SQS and marks it published only after SQS acc
 | `SQS_ENDPOINT` | unset | Endpoint override for an emulator; leave empty for AWS |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | none | Standard SDK credentials (dummy values for an emulator) |
 
+The demo wires live status through `compose.demo.yaml`: the notifications service gets `JWT_SECRET` (the API's value, to verify the socket token) and `SOCKET_ALLOWED_ORIGINS` (comma-separated browser origins allowed to connect); the ranking UI gets `SELETO_NOTIFICATIONS_SOCKET_URL` (`ws://localhost:15400/socket`). Without that URL the UI opens no socket.
+
 The message body is JSON (`outboxId`, `eventType`, `payload`, `traceparent`). Emails carry `X-Seleto-Outbox-Id` and `X-Seleto-Sender: elixir` headers.
 
 One request is one trace across the queue and two services: HTTP request, database transaction, relay (`outbox.relay publish`) in `seleto-backend`, then `sqs process candidate-notification` and `smtp send` in `seleto-notifications`. The trace context is stored in the outbox row and the message body.
@@ -200,6 +204,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-11 | Reviewer demo: one `docker compose -f compose.demo.yaml up -d --build` runs the API, ranking UI, Mailpit and Jaeger, seeded, with a smoke script | A reviewer should see the ranking, the email and the cross-queue trace without wiring four repos and services by hand | manual setup of 5 services and 2 repos → 1 command, 9 URL checks in `scripts/demo-smoke.sh` |
 | 2026-12 | Notifications strangler, step 1: the relay also publishes to SQS behind `NOTIFICATIONS_OWNER`, consumed by the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications). See ADR 0004 | Notifications move out of the monolith without a big-bang cutover: both senders run side by side until their emails are proven identical | one sender (Nest/BullMQ) → two senders in the demo (`NOTIFICATIONS_OWNER=both`); `demo-smoke.sh` asserts both emailed the same outbox event with identical subject, recipient, text and HTML |
 | 2026-12 | Notifications strangler, end: the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
+| 2026-12 | Live application status: the Elixir service pushes `application_status_changed` over Phoenix Channels (JWT auth, company topic, broadcast after commit), the ranking shows a Status column that updates in place, and `step_changed` carries `companyId` and `personId`. See ADR 0006 | Recruiters had to reload to see a step move; the service already saw every change | status visible after reload → pushed in place; `demo-smoke.sh` checks the broadcast and a refused foreign join, `demo-chaos.sh` kills the notifications container mid-flight and checks one email per outbox id |
 
 Planned direction: [`docs/MICROSERVICES_ROADMAP.md`](docs/MICROSERVICES_ROADMAP.md).
 

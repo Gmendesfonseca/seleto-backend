@@ -8,6 +8,8 @@ export interface StepChangedPayload {
   candidateEmail: string;
   candidateName: string;
   vacancyTitle: string;
+  companyId?: string;
+  personId?: string;
 }
 
 export interface NotificationJobData {

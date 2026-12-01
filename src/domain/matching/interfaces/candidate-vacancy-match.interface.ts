@@ -30,4 +30,5 @@ export interface CandidateVacancyMatchFilters {
 export interface RankedCandidateMatch extends CandidateVacancyMatch {
   candidateName: string | null;
   vacancyTitle: string | null;
+  applicationStatus: string | null;
 }

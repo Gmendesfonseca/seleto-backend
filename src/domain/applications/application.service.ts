@@ -97,6 +97,8 @@ export class ApplicationService implements ApplicationServiceInterface {
               candidateEmail: contact.email,
               candidateName: contact.name,
               vacancyTitle: contact.vacancyTitle,
+              ...(contact.companyId && { companyId: contact.companyId }),
+              ...(contact.personId && { personId: contact.personId }),
             },
           },
           transaction,

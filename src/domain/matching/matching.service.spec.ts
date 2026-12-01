@@ -80,7 +80,10 @@ function buildService(vacancy: Record<string, unknown>) {
   };
   const vacancyModel = { findByPk: jest.fn(async () => vacancy) };
   const applicationModel = {
-    findAll: jest.fn(async () => Object.keys(persons).map((applicantId) => ({ applicantId }))),
+    findAll: jest.fn(
+      async (): Promise<Array<{ applicantId: string; status?: string }>> =>
+        Object.keys(persons).map((applicantId) => ({ applicantId })),
+    ),
   };
   const personCompetenceModel = {
     findAll: jest.fn(async ({ where }: any) =>
@@ -268,6 +271,33 @@ describe('MatchingService.findRankedMatchesForVacancy', () => {
     expect(item).toMatchObject({ id: 'm1', personId: 'p-m1', vacancyId, matchScore: 80 });
     expect(item).not.toHaveProperty('person');
     expect(item).not.toHaveProperty('vacancy');
+  });
+
+  it('adds each candidate application status with one query for the whole page', async () => {
+    const { service, repository, applicationModel } = buildService(vacancies.senior_onsite);
+    repository.findAll.mockResolvedValue([
+      row('m1', 'Ana Souza', 'Backend Engineer'),
+      row('m2', 'Bruno Lima', 'Backend Engineer'),
+    ]);
+    applicationModel.findAll.mockClear();
+    applicationModel.findAll.mockResolvedValue([{ applicantId: 'p-m1', status: 'interview' }]);
+
+    const result = await service.findRankedMatchesForVacancy(vacancyId);
+
+    expect(applicationModel.findAll).toHaveBeenCalledTimes(1);
+    expect(applicationModel.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { vacancyId, applicantId: ['p-m1', 'p-m2'] } }),
+    );
+    expect(result.map((item) => item.applicationStatus)).toEqual(['interview', null]);
+  });
+
+  it('does not query applications when the ranking is empty', async () => {
+    const { service, applicationModel } = buildService(vacancies.senior_onsite);
+    applicationModel.findAll.mockClear();
+
+    await expect(service.findRankedMatchesForVacancy(vacancyId)).resolves.toEqual([]);
+
+    expect(applicationModel.findAll).not.toHaveBeenCalled();
   });
 
   it('answers null names when the joined records are missing', async () => {

@@ -2,7 +2,8 @@
 # Checks every URL of the reviewer tour against a running demo (compose.demo.yaml).
 # Exits non-zero if any answers non-2xx, if the seeded email or trace is missing, if an outbox id
 # was emailed more than once or by a sender other than Elixir, or if no Jaeger trace spans both
-# services with the consumer span below the relay's publish span.
+# services with the consumer span below the relay's publish span, or if the live status broadcast
+# does not reach a socket joined to the company topic.
 set -uo pipefail
 
 API="${API_URL:-http://localhost:15000}"
@@ -103,6 +104,11 @@ retry() {
   done
 }
 
+live_check() {
+  node "$(dirname "${BASH_SOURCE[0]}")/demo-live-check.mjs" --canary || return 1
+  node "$(dirname "${BASH_SOURCE[0]}")/demo-live-check.mjs"
+}
+
 main() {
   check "Swagger UI" "$API/docs"
   check "OpenAPI JSON" "$API/docs-json" '"openapi"'
@@ -115,6 +121,7 @@ main() {
   check "Notifications service health" "$NOTIFICATIONS/health" '"ok"'
   retry "One email per outbox id, sent by elixir" email_check
   retry "Jaeger trace: sqs process candidate-notification below outbox.relay publish" trace_check
+  retry "Live status broadcast and forbidden foreign join" live_check
 
   if ((failures > 0)); then
     echo "$failures check(s) failed"

@@ -186,18 +186,24 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
           attributes: ['id'],
           include: [{ model: User, attributes: ['email', 'name'] }],
         },
-        { model: Vacancy, attributes: ['id', 'title'] },
+        { model: Vacancy, attributes: ['id', 'title', 'company_id'] },
       ],
     });
     const loaded = application as unknown as {
-      applicant?: { user?: { email?: string; name?: string } };
-      vacancy?: { title?: string };
+      applicant?: { id?: string; user?: { email?: string; name?: string } };
+      vacancy?: { title?: string; company_id?: string };
     } | null;
     const user = loaded?.applicant?.user;
     if (!user?.email) {
       return null;
     }
-    return { email: user.email, name: user.name ?? '', vacancyTitle: loaded?.vacancy?.title ?? '' };
+    return {
+      email: user.email,
+      name: user.name ?? '',
+      vacancyTitle: loaded?.vacancy?.title ?? '',
+      companyId: loaded?.vacancy?.company_id,
+      personId: loaded?.applicant?.id,
+    };
   }
 
   async delete(id: string): Promise<void> {
