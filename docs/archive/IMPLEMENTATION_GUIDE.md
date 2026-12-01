@@ -1,3 +1,5 @@
+> Historical (pre-2026 architecture); see [README](../../README.md) and [docs/adr](../adr).
+
 # Backend Implementation Guide for Frontend Gateway Compatibility
 
 ## 📖 **OVERVIEW**

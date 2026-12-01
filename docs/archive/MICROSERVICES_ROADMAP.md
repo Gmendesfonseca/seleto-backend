@@ -1,3 +1,5 @@
+> Historical (pre-2026 architecture); see [README](../../README.md) and [docs/adr](../adr).
+
 # Microservices Migration Roadmap
 
 > **Project**: TG-Backend  

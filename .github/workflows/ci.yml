@@ -17,8 +17,8 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v4.4.0
+      - uses: actions/setup-node@v4.4.0
         with:
           node-version: 24
           cache: npm
@@ -32,16 +32,28 @@ jobs:
       - name: Compiled app loads
         run: node -e "require('./dist/app.module')"
       - name: Unit tests
-        run: npm test
+        run: npm test -- --json --outputFile=jest-unit.json
       - name: E2E tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --json --outputFile=jest-e2e.json
       - name: OpenAPI spec is up to date
         run: npm run openapi:check
+      - name: Test counts in the job summary
+        if: always()
+        run: |
+          {
+            echo "| Suite | Files | Passed | Failed | Total |"
+            echo "|---|---|---|---|---|"
+            for kind in unit e2e; do
+              if [ -f "jest-$kind.json" ]; then
+                jq -r --arg k "$kind" '"| \($k) | \(.numTotalTestSuites) | \(.numPassedTests) | \(.numFailedTests) | \(.numTotalTests) |"' "jest-$kind.json"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
   terraform:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
       - uses: hashicorp/setup-terraform@v3.1.2
         with:
           terraform_version: 1.9.8
@@ -61,10 +73,10 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -72,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
       - name: Start the reviewer demo
         run: docker compose -f compose.demo.yaml up -d --build
       - name: Check every tour URL
