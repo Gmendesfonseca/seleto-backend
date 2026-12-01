@@ -4,19 +4,49 @@
 
 Recruitment and selection platform (ATS) API. Companies open vacancies, define the hiring process as configurable steps, and rank applicants with a weighted candidate–vacancy match score.
 
-- **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
-- **Tenant isolation:** a 49-case IDOR suite (company A vs B, person X vs Y) and a 40-threat model ([threat model](docs/security/threat-model.md)).
-- **Async with tracing:** status change → transactional outbox → queue → email, one Jaeger trace end to end.
+## Run it
 
-> CI runs on every push and pull request: typecheck, lint, unit and e2e tests, the OpenAPI check, `terraform test`, a gitleaks scan of the new commits and the reviewer demo with its smoke script.
-
-## Reviewer tour
+Needs Docker with Compose v2 and network access (the build clones two pinned repos, [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) and [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe)). Everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server.
 
 ```bash
-docker compose -f compose.demo.yaml up -d --build
+docker compose -f compose.demo.yaml up -d --build   # API, ranking UI, Mailpit, Jaeger, notifications service; migrated and seeded
+scripts/demo-smoke.sh                               # curls every link in the tour below, checks the email and the trace
 ```
 
-About 2 minutes on a warm machine (it builds the API and the ranking UI, then migrates and seeds). Needs Docker with Compose v2 and no other setup; everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server. The stack is separate from the dev `compose.yaml`.
+Changing the code instead? See [docs/development.md](docs/development.md).
+
+## System
+
+```mermaid
+flowchart LR
+    MFE["seleto-mfe<br/>ranking UI"] -->|HTTP| API
+    subgraph BE["seleto-backend"]
+        API["NestJS API"]
+        PG[("Postgres<br/>app tables + outbox_events")]
+        RELAY["Outbox relay"]
+        API -->|"one transaction"| PG
+        PG -->|"poll unpublished"| RELAY
+    end
+    RELAY --> SQS[["SQS queue"]]
+    SQS --> N["seleto-notifications<br/>(Elixir)"]
+    N -->|SMTP| MAIL["Mailpit"]
+    N -->|"Phoenix Channel"| MFE
+    API -.->|traces| J["Jaeger"]
+    RELAY -.->|traces| J
+    N -.->|traces| J
+```
+
+[seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) owns the candidate emails and the live status socket; [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe) is the ranking UI. One request is one Jaeger trace across the API, the queue and the Elixir service.
+
+## What is demonstrated
+
+- **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
+- **Tenant isolation, partly:** an IDOR e2e suite (company A vs B, person X vs Y) enforces ownership on vacancies, person updates and their related data, global competences, vacancy templates and the `companyid` header. Ownership is **not** enforced yet on several other resources (users, companies, applications by id, steps and more); see [Known gaps](#known-gaps) and the [threat model](docs/security/threat-model.md).
+- **Async with tracing:** status change → transactional outbox → relay → SQS → email from the Elixir service, one Jaeger trace end to end.
+
+> CI runs on every push and pull request: typecheck, lint, unit and e2e tests (counts in each run's job summary on the [Actions page](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)), the OpenAPI check, `terraform test`, a gitleaks scan of the full git history (the checkout uses `fetch-depth: 0`) and the reviewer demo with its smoke and chaos scripts.
+
+## Reviewer tour
 
 | Link | What to look at |
 |---|---|
@@ -25,14 +55,14 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 | [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
 | [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
 | [Ranking UI](http://localhost:15173), live status | Open the ranking and change an application's status (Swagger `PUT /applications/{id}` or `node scripts/demo-live-check.mjs`): the Status column updates in place and the indicator reads `live`, over a Phoenix Channels socket from the notifications service ([ADR 0006](docs/adr/0006-live-status-over-phoenix-channels.md)) |
-| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (about 15 seconds; CI runs it after the smoke) |
-| [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
+| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (CI runs it after the smoke) |
+| [Threat model](docs/security/threat-model.md) | Threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
 | [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications, live status over Phoenix Channels |
 
 Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
 
-`scripts/demo-smoke.sh` curls every link above and fails on a non-2xx answer or a missing email or trace. Clean up with `docker compose -f compose.demo.yaml down -v`, which removes the containers and their data. Restarting Mailpit or Jaeger alone drops their in-memory data; `docker compose -f compose.demo.yaml run --rm seed` recreates it.
+`scripts/demo-smoke.sh` curls the links above and fails on a non-2xx answer or a missing email or trace. Clean up with `docker compose -f compose.demo.yaml down -v`, which removes the containers and their data. Restarting Mailpit or Jaeger alone drops their in-memory data; `docker compose -f compose.demo.yaml run --rm seed` recreates it.
 
 > 🇧🇷 **Resumo:** Seleto é o meu Trabalho de Graduação (TG, 2025): uma plataforma de recrutamento e seleção. Este repositório é o backend (NestJS). O frontend, feito com [Jonas Moura](https://github.com/jonasmouradev), está em [seleto-frontend](https://github.com/Gmendesfonseca/seleto-frontend). O projeto agora é a base de uma plataforma que evolui: cada migração (monólito → serviços, versões, bancos, nuvem) fica registrada abaixo, com ADR e métricas de antes e depois.
 
@@ -69,16 +99,6 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 - Swagger UI is served at `/docs` when the API is running (outside the `api/v1` prefix).
 - `openapi.json` is committed at the repo root. CI runs `npm run openapi:check`, which regenerates it and `src/metadata.ts` and fails if either differs from what is committed.
 
-## Try it
-
-With the API running on the default port 5000, started with `RATE_LIMIT_AUTH_LIMIT=50` (the seed signs in six accounts, and auth routes allow 5 requests per minute per IP by default):
-
-```bash
-DEMO_PASSWORD=choose-a-password API_URL=http://127.0.0.1:5000/api/v1 npm run demo:seed
-```
-
-The script uses only public endpoints. It creates (or reuses) a demo company account, six global competences, and a "Senior Backend Engineer" vacancy with five weighted competence requirements. It then registers five candidate accounts with different skill levels, has each one apply, moves the first application to "interview" (which queues the notification email) and prints the vacancy's ranking from `best-candidates`. Re-running it tolerates existing accounts and competences but creates a new vacancy each time.
-
 ## Architecture
 
 A modular NestJS monolith. Each business area under `src/domain/` (vacancies, steps, applications, matching, competences, companies, users, auth, roles, permissions, …) owns its controller, service, DTOs and repositories behind interfaces, so persistence can be swapped without touching business rules.
@@ -91,26 +111,9 @@ A modular NestJS monolith. Each business area under `src/domain/` (vacancies, st
 | Protection | Global rate limiting (Nest throttler guard), guard-based authorization |
 | Ops | Health check module, Docker Compose for local stack |
 
-## Running locally
-
-```bash
-docker compose up -d      # postgres:5432, redis:6379, mongo:27017 (not used yet), api:5000
-cp .env.example .env      # fill in local values
-npm ci
-npm run migrate
-npm run start:dev
-```
-
-Tests:
-
-```bash
-npm test                  # unit
-npm run test:e2e          # end-to-end, every module plus the IDOR suite
-```
-
 ## Async notifications
 
-When a company moves an application to another status (the candidate's step in the process), the candidate gets an email. The change and the event are written in one database transaction (transactional outbox); a relay publishes the event to an SQS queue and the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) sends the email. That service is idempotent per outbox id, so retries and duplicate deliveries send one email. See [ADR 0003](docs/adr/0003-transactional-outbox.md) and [ADR 0005](docs/adr/0005-elixir-owns-notifications.md).
+When a company moves an application to another status (the candidate's step in the process), the candidate gets an email. The change and the event are written in one database transaction (transactional outbox); a relay publishes the event to an SQS queue and the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) sends the email. That service is idempotent per outbox id, so retries and duplicate deliveries send one email. See [ADR 0003](docs/adr/0003-transactional-outbox.md) (the outbox; its consumer part is superseded) and [ADR 0005](docs/adr/0005-elixir-owns-notifications.md).
 
 ```mermaid
 sequenceDiagram
@@ -129,22 +132,12 @@ sequenceDiagram
         R->>DB: mark published_at
     end
     Q->>W: message
-    W->>W: BEGIN; claim processed_events(outbox_id) in its own database
+    W->>W: BEGIN; claim outbox_id in the Elixir service's own processed_events table
     W->>M: send email
     W->>W: COMMIT
 ```
 
-Run it locally (all optional services are local-only):
-
-```bash
-docker run -d --name seleto-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.21.8
-docker run -d --name seleto-jaeger -p 16686:16686 -p 4318:4318 jaegertracing/all-in-one:1.62.0
-# SMTP_HOST=localhost SMTP_PORT=1025 SMTP_SECURE=false (empty credentials) and
-# OTEL_TRACING_ENABLED=true OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 in .env, then:
-npm run migrate && npm run start:dev
-```
-
-Move a status, then open Mailpit at http://localhost:8025 for the email and Jaeger at http://localhost:16686 for the trace. Tracing is off unless `OTEL_TRACING_ENABLED=true`, and the relay can be turned off with `OUTBOX_RELAY_ENABLED=false`.
+The whole path (relay, SQS, the notifications service, Mailpit, Jaeger) runs in the reviewer demo above. Tracing is off unless `OTEL_TRACING_ENABLED=true`, and the relay can be turned off with `OUTBOX_RELAY_ENABLED=false`; see [docs/development.md](docs/development.md) for running the API on its own.
 
 ### Notification delivery
 
@@ -166,7 +159,11 @@ One request is one trace across the queue and two services: HTTP request, databa
 
 ![A single Jaeger trace from the PUT request through the relay and the Elixir consumer to the SMTP send](docs/img/async-notifications-jaeger-trace.png)
 
-## Known gaps (tracked for the next milestone)
+## Known gaps
+
+What the tenant checks cover and what they do not is spelled out here; the sections below are the current state, not a roadmap promise.
+
+### Open items (tracked for the next milestone)
 
 The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
 
@@ -181,13 +178,12 @@ The full list, with severity and file references, is in the [threat model](docs/
 - The education score reads a `degree_type` field that formations don't have, so it is 75 with any formation and 60 without.
 - The OpenAPI document marks `minScore` on best-candidates as required, but it is optional.
 
-## Known gaps (v1 baseline)
+### v1 baseline
 
 This is the honest v1 baseline the evolution log starts from:
 
 - No OpenAPI/Swagger contract (added in the 2026-11 OpenAPI milestone, see the log).
-- MongoDB is provisioned in `compose.yaml` but not used by the code yet.
-- End-to-end specs mount controllers with mocked services; there is no end-to-end run against a real database yet.
+- The e2e specs, the IDOR suite included, run over stubbed repositories; the only run against a real database is the reviewer demo.
 - Auth hardening is pending: both token types still share one signing secret (a separate refresh secret would be stronger), password-reset secrets do not expire, and forgot-password reveals whether an email exists.
 
 ## Evolution log
@@ -195,15 +191,15 @@ This is the honest v1 baseline the evolution log starts from:
 | Date | Change | Why | Before → after |
 |---|---|---|---|
 | 2025 | v1: modular monolith delivered as graduation project | — | baseline |
-| 2026-11 | Green baseline: typecheck, lint, unit and e2e fixed; CI workflow added | SWC builds skipped type checking, so errors piled up unseen | 183 type errors → 0; unit 8/9 suites failing → 22/22 (174 tests); e2e 25/25 suites failing → 24/24 (556 tests) |
+| 2026-11 | Green baseline: typecheck, lint, unit and e2e fixed; CI workflow added | SWC builds skipped type checking, so errors piled up unseen | type errors, failing unit suites and failing e2e suites → all green (per-run counts are in the [CI job summary](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)) |
 | 2026-11 | OpenAPI contract, global competences, person-competence endpoint, vacancy applications/stats endpoints, demo seed | Matching needed real competence data and a documented, CI-checked API to be demonstrable | no contract → `openapi.json` checked in CI by `openapi:check`; `npm run demo:seed` builds a ranked demo vacancy |
 | 2026-11 | Performance harness (1M applications, k6) and batched match recompute on requirement change | The ranking read was already fast (one indexed query, p95 ~3–5 ms); the real gap was stale scores after requirements changed. See `perf/` and ADR 0001 | Recompute for 10,000 applicants: naive 31.4 s / 40,010 SQL statements → batched 4.0 s / 61 (median of 3) |
-| 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR suite of 49 cases (company A vs B, person X vs Y); live probe 41/41; 40 threats modeled (13 mitigated, 27 open and listed); passwords no longer logged; rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
-| 2026-11 | Async notifications: transactional outbox, BullMQ relay and idempotent email consumer, OpenTelemetry trace across the queue | A status change could not notify the candidate without risking a lost or phantom email (publish-after-commit has a dual-write gap). See ADR 0003 | no notifications → email to the candidate on every status change, written in the same transaction as the change; a failed send is retried and a duplicate delivery sends one email; one Jaeger trace of 18 spans from HTTP to SMTP |
+| 2026-11 | Multi-tenant security: tenant scoping, IDOR suite, per-user rate limit, threat model, SECURITY.md | Any authenticated user could read or change another company's vacancies, spoof the company through a header, apply as someone else or delete another person's competences | IDOR e2e suite (company A vs B, person X vs Y); 40 threats modeled, with status per threat in the [threat model](docs/security/threat-model.md); passwords no longer logged; rate limit 60/min per IP for everyone → 300/min per user, 5/min per IP on auth routes |
+| 2026-11 | Async notifications (superseded by M10, the strangler end below): transactional outbox, BullMQ relay and idempotent email consumer, OpenTelemetry trace across the queue | A status change could not notify the candidate without risking a lost or phantom email (publish-after-commit has a dual-write gap). See ADR 0003 | no notifications → email to the candidate on every status change, written in the same transaction as the change; a failed send is retried and a duplicate delivery sends one email; one Jaeger trace from HTTP to SMTP |
 | 2026-11 | Terraform for the whole stack (VPC, ALB, ECS Fargate, RDS, ElastiCache, SQS, ECR), applied against a local AWS emulator, with `terraform test` and a cost estimate. See `infra/` and ADR 0002 | The infrastructure only existed in prose, and the project allows no real cloud spend or credentials | no infra code → 1 module + 1 local env; 17 plan-time tests with a mock provider; full apply and destroy on Floci; real-deployment estimate about $102/month |
-| 2026-11 | Reviewer demo: one `docker compose -f compose.demo.yaml up -d --build` runs the API, ranking UI, Mailpit and Jaeger, seeded, with a smoke script | A reviewer should see the ranking, the email and the cross-queue trace without wiring four repos and services by hand | manual setup of 5 services and 2 repos → 1 command, 9 URL checks in `scripts/demo-smoke.sh` |
-| 2026-12 | Notifications strangler, step 1: the relay also publishes to SQS behind `NOTIFICATIONS_OWNER`, consumed by the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications). See ADR 0004 | Notifications move out of the monolith without a big-bang cutover: both senders run side by side until their emails are proven identical | one sender (Nest/BullMQ) → two senders in the demo (`NOTIFICATIONS_OWNER=both`); `demo-smoke.sh` asserts both emailed the same outbox event with identical subject, recipient, text and HTML |
-| 2026-12 | Notifications strangler, end: the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
+| 2026-11 | Reviewer demo: one `docker compose -f compose.demo.yaml up -d --build` runs the API, ranking UI, Mailpit and Jaeger, seeded, with a smoke script | A reviewer should see the ranking, the email and the cross-queue trace without wiring four repos and services by hand | manual setup of 5 services and 2 repos → 1 command, with URL checks in `scripts/demo-smoke.sh` |
+| 2026-12 | Notifications strangler, step 1 (superseded by M10, the strangler end below): the relay also publishes to SQS behind `NOTIFICATIONS_OWNER`, consumed by the Elixir service [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications). See ADR 0004 | Notifications move out of the monolith without a big-bang cutover: both senders run side by side until their emails are proven identical | one sender (Nest/BullMQ) → two senders in the demo (`NOTIFICATIONS_OWNER=both`); `demo-smoke.sh` asserts both emailed the same outbox event with identical subject, recipient, text and HTML |
+| 2026-12 | Notifications strangler, end (M10): the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
 | 2026-12 | Live application status: the Elixir service pushes `application_status_changed` over Phoenix Channels (JWT auth, company topic, broadcast after commit), the ranking shows a Status column that updates in place, and `step_changed` carries `companyId` and `personId`. See ADR 0006 | Recruiters had to reload to see a step move; the service already saw every change | status visible after reload → pushed in place; `demo-smoke.sh` checks the broadcast and a refused foreign join, `demo-chaos.sh` kills the notifications container mid-flight and checks one email per outbox id |
 | 2026-12 | Access and refresh tokens are no longer interchangeable: `typ` claim set at signing, the auth guard accepts only `access`, `/auth/refresh` accepts only `refresh` | A stolen refresh token granted 7 days of API access, and an access token could be sent to `/auth/refresh` to mint new sessions | Refresh token on a protected route: 200 → 401; access token at `/auth/refresh`: 200 → 401; tokens without `typ` are rejected, so sessions issued before this change must sign in again |
 
