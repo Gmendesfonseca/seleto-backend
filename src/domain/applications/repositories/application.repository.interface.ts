@@ -7,8 +7,8 @@ export interface NotificationContact {
   email: string;
   name: string;
   vacancyTitle: string;
-  companyId: string;
-  personId: string;
+  companyId?: string;
+  personId?: string;
 }
 
 export abstract class ApplicationRepository {

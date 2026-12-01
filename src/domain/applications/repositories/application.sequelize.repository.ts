@@ -201,8 +201,8 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
       email: user.email,
       name: user.name ?? '',
       vacancyTitle: loaded?.vacancy?.title ?? '',
-      companyId: loaded?.vacancy?.company_id ?? '',
-      personId: loaded?.applicant?.id ?? '',
+      companyId: loaded?.vacancy?.company_id,
+      personId: loaded?.applicant?.id,
     };
   }
 

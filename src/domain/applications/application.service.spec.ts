@@ -83,6 +83,20 @@ describe('ApplicationService.update', () => {
     });
   });
 
+  it('leaves companyId and personId out of the payload when the contact lacks them', async () => {
+    repository.findNotificationContact.mockResolvedValue({
+      email: 'ana@example.com',
+      name: 'Ana',
+      vacancyTitle: 'Backend Engineer',
+    });
+
+    await service.update('app-1', { status: 'interview' });
+
+    const [event] = outbox.add.mock.calls[0];
+    expect(event.payload).not.toHaveProperty('companyId');
+    expect(event.payload).not.toHaveProperty('personId');
+  });
+
   it('fails the update when the outbox write fails, so the transaction rolls back', async () => {
     outbox.add.mockRejectedValue(new Error('outbox down'));
 

@@ -4603,8 +4603,7 @@
           },
           "applicationStatus": {
             "type": "string",
-            "nullable": true,
-            "description": "Status of the candidate's application to this vacancy; null when there is none"
+            "nullable": true
           }
         },
         "required": [

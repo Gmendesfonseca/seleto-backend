@@ -8,9 +8,7 @@ export interface StepChangedPayload {
   candidateEmail: string;
   candidateName: string;
   vacancyTitle: string;
-  /** Company that owns the vacancy; absent on rows written before live status */
   companyId?: string;
-  /** Candidate person; absent on rows written before live status */
   personId?: string;
 }
 
