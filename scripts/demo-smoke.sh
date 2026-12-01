@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks every URL of the reviewer tour against a running demo (compose.demo.yaml).
-# Exits non-zero if any answers non-2xx, if the seeded email or trace is missing, or if the
-# Nest and Elixir senders disagree on an email (NOTIFICATIONS_OWNER=both parity window).
+# Exits non-zero if any answers non-2xx, if the seeded email or trace is missing, if an outbox id
+# was emailed more than once or by a sender other than Elixir, or if no Jaeger trace spans both
+# services with the consumer span below the relay's publish span.
 set -uo pipefail
 
 API="${API_URL:-http://localhost:15000}"
@@ -37,65 +38,91 @@ check() {
   done
 }
 
-check "Swagger UI" "$API/docs"
-check "OpenAPI JSON" "$API/docs-json" '"openapi"'
-check "Ranking UI" "$UI/"
-check "Ranking UI config" "$UI/config.js" '"token":"ey'
-check "Ranking remote manifest" "$UI/remote/mf-manifest.json" '"name": *"ranking"'
-check "Mailpit UI" "$MAILPIT/"
-check "Mailpit seeded email" "$MAILPIT/api/v1/messages" 'Your application for'
-check "Jaeger UI" "$JAEGER/"
-check "Notifications service health" "$NOTIFICATIONS/health" '"ok"'
-check "Jaeger cross-queue trace" "$JAEGER/api/traces?service=seleto-backend&operation=PUT&limit=20" 'smtp send'
+# Reads "<outboxId> <sender>" lines on stdin, one per email. Passes when there is at least one
+# line and every outbox id appears exactly once, sent by elixir. Prints why it failed.
+emails_ok() {
+  local lines bad
+  lines=$(cat)
+  [[ -n $lines ]] || { echo "no emails carry an outbox id"; return 1; }
+  bad=$(awk '{count[$1]++; if ($2 != "elixir") wrong[$1]=$2}
+    END {for (id in count) {
+      if (count[id] != 1) print id " was emailed " count[id] " times";
+      if (id in wrong) print id " was sent by " wrong[id]}}' <<<"$lines")
+  [[ -z $bad ]] || { echo "$bad"; return 1; }
+}
 
-# Prints "<outboxId>" for the first outbox id emailed by both senders with identical
-# Subject, To, text and HTML; prints nothing otherwise.
-parity_outbox_id() {
-  local ids id sender
-  declare -A nest elixir
+# Reads Jaeger's /api/traces JSON on stdin. Passes when one trace holds a
+# "sqs process candidate-notification" span of seleto-notifications that descends from an
+# "outbox.relay publish" span of seleto-backend.
+trace_ok() {
+  jq -e '
+    def up($by): (.references[]? | .spanID) as $pid | $by[$pid] | select(. != null) | (., up($by));
+    [.data[]? | . as $t
+      | ($t.spans | map({key: .spanID, value: .}) | from_entries) as $by
+      | $t.processes as $p
+      | any($t.spans[];
+          .operationName == "sqs process candidate-notification"
+          and $p[.processID].serviceName == "seleto-notifications"
+          and any(up($by); .operationName == "outbox.relay publish"
+                           and $p[.processID].serviceName == "seleto-backend"))
+    ] | any' >/dev/null
+}
+
+mailpit_outbox_senders() {
+  local ids id headers outbox sender
   ids=$(curl -fsS --max-time 5 "$MAILPIT/api/v1/messages?limit=200" | jq -r '.messages[].ID') || return
   for id in $ids; do
-    local headers
     headers=$(curl -fsS --max-time 5 "$MAILPIT/api/v1/message/$id/headers") || continue
-    local outbox
     outbox=$(jq -r '."X-Seleto-Outbox-Id"[0] // empty' <<<"$headers")
     sender=$(jq -r '."X-Seleto-Sender"[0] // empty' <<<"$headers")
-    [[ -n $outbox ]] || continue
-    case $sender in
-      nest) nest[$outbox]=$id ;;
-      elixir) elixir[$outbox]=$id ;;
-    esac
-  done
-  local fields='{subject: .Subject, to: [.To[].Address], text: .Text, html: .HTML}'
-  for outbox in "${!nest[@]}"; do
-    [[ -n ${elixir[$outbox]:-} ]] || continue
-    local a b
-    a=$(curl -fsS --max-time 5 "$MAILPIT/api/v1/message/${nest[$outbox]}" | jq -cS "$fields") || continue
-    b=$(curl -fsS --max-time 5 "$MAILPIT/api/v1/message/${elixir[$outbox]}" | jq -cS "$fields") || continue
-    if [[ $a == "$b" ]]; then
-      echo "$outbox"
-      return
-    fi
+    if [[ -n $outbox ]]; then echo "$outbox ${sender:-none}"; fi
   done
 }
 
-deadline=$((SECONDS + WAIT_SECONDS))
-while true; do
-  outbox=$(parity_outbox_id)
-  if [[ -n $outbox ]]; then
-    echo "ok    Nest/Elixir email parity  outbox $outbox"
-    break
-  fi
-  if ((SECONDS >= deadline)); then
-    echo "FAIL  Nest/Elixir email parity  (no outbox id emailed identically by both senders)"
-    ((failures++))
-    break
-  fi
-  sleep 2
-done
+email_check() { mailpit_outbox_senders | emails_ok; }
 
-if ((failures > 0)); then
-  echo "$failures check(s) failed"
-  exit 1
+trace_check() {
+  curl -fsS --max-time 5 "$JAEGER/api/traces?service=seleto-backend&operation=PUT&limit=20" | trace_ok ||
+    { echo "no trace spans both services with the consumer below the publish span"; return 1; }
+}
+
+# Runs the function until it passes or the deadline, printing the last reason on failure.
+retry() {
+  local label=$1 fn=$2 deadline=$((SECONDS + WAIT_SECONDS)) out
+  while true; do
+    if out=$($fn 2>&1); then
+      echo "ok    $label"
+      return
+    fi
+    if ((SECONDS >= deadline)); then
+      echo "FAIL  $label ($out)"
+      ((failures++))
+      return
+    fi
+    sleep 2
+  done
+}
+
+main() {
+  check "Swagger UI" "$API/docs"
+  check "OpenAPI JSON" "$API/docs-json" '"openapi"'
+  check "Ranking UI" "$UI/"
+  check "Ranking UI config" "$UI/config.js" '"token":"ey'
+  check "Ranking remote manifest" "$UI/remote/mf-manifest.json" '"name": *"ranking"'
+  check "Mailpit UI" "$MAILPIT/"
+  check "Mailpit seeded email" "$MAILPIT/api/v1/messages" 'Your application for'
+  check "Jaeger UI" "$JAEGER/"
+  check "Notifications service health" "$NOTIFICATIONS/health" '"ok"'
+  retry "One email per outbox id, sent by elixir" email_check
+  retry "Jaeger trace: sqs process candidate-notification below outbox.relay publish" trace_check
+
+  if ((failures > 0)); then
+    echo "$failures check(s) failed"
+    exit 1
+  fi
+  echo "all checks passed"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  main
 fi
-echo "all checks passed"

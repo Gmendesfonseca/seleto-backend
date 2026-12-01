@@ -34,8 +34,6 @@ x-api-env: &api-env
   OTEL_TRACING_ENABLED: "true"
   OTEL_SERVICE_NAME: seleto-backend
   OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-  # Parity window: Nest (BullMQ) and the Elixir service (SQS) both email; demo-smoke.sh compares them.
-  NOTIFICATIONS_OWNER: both
   SQS_ENDPOINT: http://floci:4566
   SQS_REGION: us-east-1
   SQS_QUEUE_URL: &sqs-queue-url http://floci:4566/000000000000/seleto-candidate-notifications
@@ -133,6 +131,8 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       FROM_EMAIL: noreply@seleto.example.com
+      OTEL_SERVICE_NAME: seleto-notifications
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "127.0.0.1:15400:4000"
     depends_on:
