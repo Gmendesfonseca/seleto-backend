@@ -25,7 +25,7 @@ About 2 minutes on a warm machine (it builds the API and the ranking UI, then mi
 | [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
 | [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
 | [Ranking UI](http://localhost:15173), live status | Open the ranking and change an application's status (Swagger `PUT /applications/{id}` or `node scripts/demo-live-check.mjs`): the Status column updates in place and the indicator reads `live`, over a Phoenix Channels socket from the notifications service ([ADR 0006](docs/adr/0006-live-status-over-phoenix-channels.md)) |
-| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit |
+| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (about 15 seconds; CI runs it after the smoke) |
 | [Threat model](docs/security/threat-model.md) | 40 threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
 | [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications, live status over Phoenix Channels |

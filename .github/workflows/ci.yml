@@ -77,6 +77,8 @@ jobs:
         run: docker compose -f compose.demo.yaml up -d --build
       - name: Check every tour URL
         run: scripts/demo-smoke.sh
+      - name: Kill the notifications service mid-flight
+        run: scripts/demo-chaos.sh
       - name: Show container logs
         if: failure()
         run: docker compose -f compose.demo.yaml logs --no-color --tail=200
