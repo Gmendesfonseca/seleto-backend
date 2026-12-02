@@ -6,11 +6,12 @@ Recruitment and selection platform (ATS) API. Companies open vacancies, define t
 
 ## Run it
 
-Needs Docker with Compose v2 and network access (the build clones two pinned repos, [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) and [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe)). Everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server.
+Needs Docker with Compose v2 and network access (the build clones three pinned repos, [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications), [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe) and [seleto-marketplace](https://github.com/Gmendesfonseca/seleto-marketplace)). Everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server.
 
 ```bash
-docker compose -f compose.demo.yaml up -d --build   # API, ranking UI, Mailpit, Jaeger, notifications service; migrated and seeded
+docker compose -f compose.demo.yaml up -d --build   # API, ranking UI, Mailpit, Jaeger, notifications service, gig marketplace and its fake PSP; migrated and seeded
 scripts/demo-smoke.sh                               # curls every link in the tour below, checks the email and the trace
+scripts/demo-marketplace.sh                         # gig -> bid -> accept -> fund with real Seleto tokens; one funded escrow despite duplicate webhooks
 ```
 
 Changing the code instead? See [docs/development.md](docs/development.md).
@@ -31,12 +32,19 @@ flowchart LR
     SQS --> N["seleto-notifications<br/>(Elixir)"]
     N -->|SMTP| MAIL["Mailpit"]
     N -->|"Phoenix Channel"| MFE
+    MFE -.->|"Seleto access token"| MKT
+    subgraph MP["seleto-marketplace"]
+        MKT["Rails API<br/>gigs, bids, escrow"]
+        PSP["Fake PSP"]
+        MKT -->|"fund escrow"| PSP
+        PSP -->|"signed webhook"| MKT
+    end
     API -.->|traces| J["Jaeger"]
     RELAY -.->|traces| J
     N -.->|traces| J
 ```
 
-[seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) owns the candidate emails and the live status socket; [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe) is the ranking UI. One request is one Jaeger trace across the API, the queue and the Elixir service.
+[seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications) owns the candidate emails and the live status socket; [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe) is the ranking UI; [seleto-marketplace](https://github.com/Gmendesfonseca/seleto-marketplace) is a Rails gig marketplace that has no users of its own and verifies the access tokens this API issues (`JWT_SECRET`), with a fake PSP that sends it signed, repeated webhooks. Today it covers gigs, bids, accepting a bid and funding the escrow; payout and a ledger are next. The dotted edge is the token a client would send, not a wired UI. One request is one Jaeger trace across the API, the queue and the Elixir service.
 
 ## What is demonstrated
 
@@ -44,7 +52,7 @@ flowchart LR
 - **Tenant isolation, partly:** an IDOR e2e suite (company A vs B, person X vs Y) enforces ownership on vacancies, person updates and their related data, global competences, vacancy templates and the `companyid` header. Ownership is **not** enforced yet on several other resources (users, companies, applications by id, steps and more); see [Known gaps](#known-gaps) and the [threat model](docs/security/threat-model.md).
 - **Async with tracing:** status change → transactional outbox → relay → SQS → email from the Elixir service, one Jaeger trace end to end.
 
-> CI runs on every push and pull request: typecheck, lint, unit and e2e tests (counts in each run's job summary on the [Actions page](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)), the OpenAPI check, `terraform test`, a gitleaks scan of the full git history (the checkout uses `fetch-depth: 0`) and the reviewer demo with its smoke and chaos scripts.
+> CI runs on every push and pull request: typecheck, lint, unit and e2e tests (counts in each run's job summary on the [Actions page](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)), the OpenAPI check, `terraform test`, a gitleaks scan of the full git history (the checkout uses `fetch-depth: 0`) and the reviewer demo with its smoke, marketplace and chaos scripts.
 
 ## Reviewer tour
 
@@ -55,7 +63,8 @@ flowchart LR
 | [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
 | [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
 | [Ranking UI](http://localhost:15173), live status | Open the ranking and change an application's status (Swagger `PUT /applications/{id}` or `node scripts/demo-live-check.mjs`): the Status column updates in place and the indicator reads `live`, over a Phoenix Channels socket from the notifications service ([ADR 0006](docs/adr/0006-live-status-over-phoenix-channels.md)) |
-| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (CI runs it after the smoke) |
+| Marketplace, [port 15300](http://localhost:15300/health) | `scripts/demo-marketplace.sh` signs in as the seeded company and candidate, runs gig, bid, accept and fund with the tokens this API issued, and checks that the PSP's repeated webhooks leave exactly one funded escrow and that the API's refresh token gets `401`. Only escrow funding exists; payout and the ledger are not built ([seleto-marketplace](https://github.com/Gmendesfonseca/seleto-marketplace)) |
+| Chaos | `scripts/demo-chaos.sh` makes 12 status changes, kills the notifications container halfway, restarts it and checks that every outbox id got exactly one email in Mailpit (CI runs it after the smoke and marketplace scripts) |
 | [Threat model](docs/security/threat-model.md) | Threats with mitigations and open gaps |
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
 | [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications, live status over Phoenix Channels |
