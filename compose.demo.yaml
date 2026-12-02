@@ -1,4 +1,5 @@
-# Reviewer demo: API, ranking UI, Mailpit, Jaeger and the Elixir notifications service from one command.
+# Reviewer demo: API, ranking UI, Mailpit, Jaeger, the Elixir notifications service and the Rails gig marketplace
+# with its fake PSP from one command.
 #   docker compose -f compose.demo.yaml up -d --build
 # Separate from compose.yaml (the dev stack) so the two never share containers, volumes or ports.
 # Everything is published on 127.0.0.1 in the 15xxx range. All credentials are demo-only.
@@ -39,6 +40,20 @@ x-api-env: &api-env
   SQS_QUEUE_URL: &sqs-queue-url http://floci:4566/000000000000/seleto-candidate-notifications
   AWS_ACCESS_KEY_ID: test
   AWS_SECRET_ACCESS_KEY: test
+
+x-marketplace-build: &marketplace-build
+  # Pinned seleto-marketplace commit; MARKETPLACE_CONTEXT overrides it with a local checkout.
+  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#c46632ae14edcc3913998f278f8a95e6fabf2c70}
+  target: production
+
+x-marketplace-env: &marketplace-env
+  DB_HOST: marketplace-db
+  DB_PASSWORD: demo-only-not-a-secret
+  JWT_SECRET: demo-only-not-a-secret
+  SECRET_KEY_BASE: demo-only-secret-key-base-demo-only-secret-key-base-demo-only-secret-key-base
+  PSP_WEBHOOK_SECRET: demo-only-psp-webhook-secret
+  PSP_URL: http://psp:4000
+  PSP_CALLBACK_URL: http://marketplace:3000/webhooks/psp
 
 services:
   postgres:
@@ -191,6 +206,50 @@ services:
       api:
         condition: service_healthy
     restart: "no"
+
+  marketplace-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: demo-only-not-a-secret
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  marketplace-migrate:
+    build: *marketplace-build
+    image: seleto-demo-marketplace:local
+    command: ["bin/rails", "db:prepare"]
+    environment: *marketplace-env
+    depends_on:
+      marketplace-db:
+        condition: service_healthy
+    restart: "no"
+
+  marketplace:
+    build: *marketplace-build
+    image: seleto-demo-marketplace:local
+    environment: *marketplace-env
+    ports:
+      - "127.0.0.1:15300:3000"
+    depends_on:
+      marketplace-migrate:
+        condition: service_completed_successfully
+      psp:
+        condition: service_healthy
+
+  psp:
+    build:
+      # Pinned seleto-marketplace commit (psp/ subdirectory); PSP_CONTEXT overrides it with a local checkout.
+      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#c46632ae14edcc3913998f278f8a95e6fabf2c70:psp}
+    image: seleto-demo-psp:local
+    environment:
+      PSP_WEBHOOK_SECRET: demo-only-psp-webhook-secret
+      PSP_DELIVERY_DELAY: "1"
+      PSP_DUPLICATE_DELIVERIES: "3"
+    ports:
+      - "127.0.0.1:15301:4000"
 
   mfe:
     build:
