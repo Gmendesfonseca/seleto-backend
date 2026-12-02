@@ -91,6 +91,8 @@ jobs:
         run: scripts/demo-smoke.sh
       - name: Run the gig marketplace flow with real Seleto tokens
         run: scripts/demo-marketplace.sh
+      - name: Release the escrow and check the ledger, including a kill and restart
+        run: scripts/demo-ledger.sh
       - name: Kill the notifications service mid-flight
         run: scripts/demo-chaos.sh
       - name: Show container logs
