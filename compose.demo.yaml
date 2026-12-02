@@ -1,5 +1,5 @@
-# Reviewer demo: API, ranking UI, Mailpit, Jaeger, the Elixir notifications service and the Rails gig marketplace
-# with its fake PSP from one command.
+# Reviewer demo: API, ranking UI, Mailpit, Jaeger, the Elixir notifications service, the Rails gig marketplace
+# with its fake PSP and outbox relay, and the Go double-entry ledger from one command.
 #   docker compose -f compose.demo.yaml up -d --build
 # Separate from compose.yaml (the dev stack) so the two never share containers, volumes or ports.
 # Everything is published on 127.0.0.1 in the 15xxx range. All credentials are demo-only.
@@ -43,8 +43,13 @@ x-api-env: &api-env
 
 x-marketplace-build: &marketplace-build
   # Pinned seleto-marketplace commit; MARKETPLACE_CONTEXT overrides it with a local checkout.
-  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#c46632ae14edcc3913998f278f8a95e6fabf2c70}
+  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#cc8bd99f85b49ac8101e293b7dea6f523c4f4f2a}
   target: production
+
+x-aws-env: &aws-env
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_DEFAULT_REGION: us-east-1
 
 x-marketplace-env: &marketplace-env
   DB_HOST: marketplace-db
@@ -100,6 +105,9 @@ services:
 
   floci:
     image: floci/floci:2.5.0
+    environment:
+      # Queue URLs it hands out use this host, so the marketplace relay can follow them.
+      FLOCI_HOSTNAME: floci
     ports:
       - "127.0.0.1:15566:4566"
 
@@ -117,6 +125,19 @@ services:
       - |
         until aws --endpoint-url http://floci:4566 sqs list-queues >/dev/null 2>&1; do sleep 1; done
         aws --endpoint-url http://floci:4566 sqs create-queue --queue-name seleto-candidate-notifications
+        # A ledger event received five times without being deleted moves to the dead-letter queue.
+        aws --endpoint-url http://floci:4566 sqs create-queue --queue-name seleto-ledger-events-dlq
+        aws --endpoint-url http://floci:4566 sqs create-queue --queue-name seleto-ledger-events --attributes '{
+          "VisibilityTimeout": "5",
+          "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:seleto-ledger-events-dlq\",\"maxReceiveCount\":\"5\"}"
+        }'
+
+  # One-off helper the ledger demo script uses to publish events; not started by `up`.
+  aws:
+    image: amazon/aws-cli:2.40.3
+    profiles: ["tools"]
+    environment: *aws-env
+    entrypoint: ["aws", "--endpoint-url", "http://floci:4566"]
 
   notifications-db:
     image: postgres:15-alpine
@@ -239,10 +260,61 @@ services:
       psp:
         condition: service_healthy
 
+  marketplace-relay:
+    build: *marketplace-build
+    image: seleto-demo-marketplace:local
+    command: ["bin/outbox_relay"]
+    # The image's HTTP healthcheck does not apply: the relay serves nothing.
+    healthcheck:
+      disable: true
+    environment:
+      <<: [*marketplace-env, *aws-env]
+      AWS_ENDPOINT_URL: http://floci:4566
+      AWS_REGION: us-east-1
+    depends_on:
+      marketplace-migrate:
+        condition: service_completed_successfully
+      queue-init:
+        condition: service_completed_successfully
+
+  ledger-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: seleto_ledger
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: demo-only-not-a-secret
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger -d seleto_ledger"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ledger:
+    build:
+      # Pinned seleto-ledger commit; LEDGER_CONTEXT overrides it with a local checkout. It applies its own
+      # migrations when it starts.
+      context: ${LEDGER_CONTEXT:-https://github.com/Gmendesfonseca/seleto-ledger.git#f73c1a45e50a7a26466def4a2218112f1aca18f4}
+    image: seleto-demo-ledger:local
+    environment:
+      <<: *aws-env
+      DATABASE_URL: postgres://ledger:demo-only-not-a-secret@ledger-db:5432/seleto_ledger?sslmode=disable
+      SQS_ENDPOINT: http://floci:4566
+      SQS_REGION: us-east-1
+      SQS_QUEUE_URL: http://floci:4566/000000000000/seleto-ledger-events
+      # Slows each message so the demo can kill the ledger while events are still queued.
+      PROCESS_DELAY: ${LEDGER_PROCESS_DELAY:-1s}
+    ports:
+      - "127.0.0.1:15401:8080"
+    depends_on:
+      ledger-db:
+        condition: service_healthy
+      queue-init:
+        condition: service_completed_successfully
+
   psp:
     build:
       # Pinned seleto-marketplace commit (psp/ subdirectory); PSP_CONTEXT overrides it with a local checkout.
-      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#c46632ae14edcc3913998f278f8a95e6fabf2c70:psp}
+      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#cc8bd99f85b49ac8101e293b7dea6f523c4f4f2a:psp}
     image: seleto-demo-psp:local
     environment:
       PSP_WEBHOOK_SECRET: demo-only-psp-webhook-secret
