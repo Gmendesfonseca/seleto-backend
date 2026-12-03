@@ -50,6 +50,32 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install the pinned Rust toolchain
+        working-directory: native/matching
+        run: rustup toolchain install
+      - name: Format
+        working-directory: native/matching
+        run: cargo fmt --check
+      - name: Clippy
+        working-directory: native/matching
+        run: cargo clippy --locked -- -D warnings
+      - name: Rust tests
+        working-directory: native/matching
+        run: cargo test --locked --no-default-features
+      - name: Build the addon
+        run: npm run build:native
+      - name: Parity test, ts vs rust
+        run: REQUIRE_NATIVE_ADDON=1 npx jest src/domain/matching/match-engine
+
   terraform:
     runs-on: ubuntu-latest
     steps:

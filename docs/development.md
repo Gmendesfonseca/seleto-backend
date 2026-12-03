@@ -16,6 +16,17 @@ The dev `compose.yaml` has no MongoDB: nothing in `src/` or `test/` uses it.
 
 `.env.example` enables the outbox relay, which needs `SQS_QUEUE_URL` and an SQS endpoint. Without an SQS emulator, set `OUTBOX_RELAY_ENABLED=false`; status changes still write their `outbox_events` row, but nothing is published and no email is sent. The full path (relay, SQS, the notifications service, Mailpit, Jaeger) runs in the [reviewer demo](../README.md#run-it).
 
+## Match scoring engine
+
+`MATCHING_ENGINE` picks who scores candidates when a vacancy's matches are recomputed: `ts` (default) or `rust`, a native addon in `native/matching`. The choice is made at boot. With `rust`, the API refuses to start if the addon is missing or fails to load; there is no fallback to `ts`. The measurements and the verdict are in [ADR 0007](adr/0007-rust-batch-scorer.md).
+
+```bash
+npm run build:native      # cargo build --release, copies the library to native/matching/matching.node
+MATCHING_ENGINE=rust npm run start:dev
+```
+
+`MATCHING_NATIVE_PATH` points the loader at another `.node` file. The pinned toolchain is in `native/matching/rust-toolchain.toml`; the demo image builds the addon in a Rust stage of `Dockerfile.demo`. Gates for the crate, from `native/matching`: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --no-default-features`. The parity test (`src/domain/matching/match-engine.parity.spec.ts`) is skipped without the addon; CI sets `REQUIRE_NATIVE_ADDON=1` so a missing addon fails there.
+
 ## Tests
 
 ```bash

@@ -1,0 +1,27 @@
+[package]
+name = "seleto-matching"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "UNLICENSED"
+
+[lib]
+name = "seleto_matching"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["addon"]
+# The Node binding. `cargo test --no-default-features` exercises the scoring core without linking Node symbols.
+addon = ["dep:napi", "dep:napi-derive"]
+
+[dependencies]
+napi = { version = "=3.16.2", default-features = false, features = ["napi4"], optional = true }
+napi-derive = { version = "=3.7.1", optional = true }
+
+[build-dependencies]
+napi-build = "=2.6.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3

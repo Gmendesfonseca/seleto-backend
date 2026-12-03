@@ -1,0 +1,6 @@
+ts-run1 http_and_seconds=200 1.289071 statements=61 engine_ms=[31.859 over 10000 candidates] peak_rss_kb=293956
+rust-run1 http_and_seconds=200 1.020902 statements=61 engine_ms=[53.983 over 10000 candidates] peak_rss_kb=299136
+ts-run2 http_and_seconds=200 1.072352 statements=61 engine_ms=[37.128 over 10000 candidates] peak_rss_kb=302628
+rust-run2 http_and_seconds=200 1.133924 statements=61 engine_ms=[57.841 over 10000 candidates] peak_rss_kb=297676
+ts-run3 http_and_seconds=200 1.076003 statements=61 engine_ms=[42.475 over 10000 candidates] peak_rss_kb=300220
+rust-run3 http_and_seconds=200 1.112585 statements=61 engine_ms=[76.069 over 10000 candidates] peak_rss_kb=301160

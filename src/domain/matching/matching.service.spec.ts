@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { MatchingService } from './matching.service';
+import { TsMatchEngine } from './match-engine';
 import { ProficiencyLevel } from '../persons/person-competence.model';
 import { RequirementPriority } from '../competences/vacancy-competence-requirement.model';
 
@@ -114,6 +115,7 @@ function buildService(vacancy: Record<string, unknown>) {
     personCompetenceModel as never,
     personExperienceModel as never,
     personFormationModel as never,
+    new TsMatchEngine(),
   );
   return { service, repository, applicationModel, personModel };
 }

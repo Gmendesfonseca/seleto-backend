@@ -13,3 +13,5 @@ coverage
 *.log
 compose*.yaml
 Dockerfile*
+native/matching/target
+*.node

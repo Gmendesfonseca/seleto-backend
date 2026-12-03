@@ -1,0 +1,3 @@
+N=100 ts median 0.58 ms p95 0.92 | rust total median 1.91 ms p95 2.57 (map 0.52, addon call 1.42) | x0.31
+N=1000 ts median 3.72 ms p95 4.78 | rust total median 10.75 ms p95 15.74 (map 3.06, addon call 7.57) | x0.35
+N=10000 ts median 31.47 ms p95 34.67 | rust total median 89.25 ms p95 97.11 (map 28.27, addon call 71.09) | x0.35

@@ -53,6 +53,7 @@ flowchart LR
 ## What is demonstrated
 
 - **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
+- **Rust scorer, measured and not adopted:** a napi-rs batch scorer behind `MATCHING_ENGINE` is 6x to 12x faster at scoring but 2.8x slower called from Node, and scoring is under 6% of the recompute, so the default stays `ts` ([results](perf/results/rust-scorer.md), [ADR 0007](docs/adr/0007-rust-batch-scorer.md)).
 - **Tenant isolation, partly:** an IDOR e2e suite (company A vs B, person X vs Y) enforces ownership on vacancies, person updates and their related data, global competences, vacancy templates and the `companyid` header. Ownership is **not** enforced yet on several other resources (users, companies, applications by id, steps and more); see [Known gaps](#known-gaps) and the [threat model](docs/security/threat-model.md).
 - **Async with tracing:** status change → transactional outbox → relay → SQS → email from the Elixir service, one Jaeger trace end to end.
 
