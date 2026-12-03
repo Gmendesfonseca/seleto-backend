@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { DegreeType } from '../persons/person-formation.model';
 import { ProficiencyLevel } from '../persons/person-competence.model';
 import { RequirementPriority } from '../competences/vacancy-competence-requirement.model';
 
@@ -53,7 +54,7 @@ export interface ScoringPerson {
     years_of_experience?: number | null;
   }[];
   experiences: { startDate?: unknown; endDate?: unknown }[];
-  formations: { degree_type?: string | null }[];
+  formations: { degree?: DegreeType | null }[];
 }
 
 export interface MatchScore {
@@ -161,7 +162,9 @@ function scoreEducation(person: ScoringPerson): number {
   }
   const hasHigherEducation = person.formations.some(
     (f) =>
-      f.degree_type === 'bachelor' || f.degree_type === 'master' || f.degree_type === 'doctorate',
+      f.degree === DegreeType.BACHELOR ||
+      f.degree === DegreeType.MASTER ||
+      f.degree === DegreeType.DOCTORATE,
   );
   return hasHigherEducation ? 100 : 75;
 }

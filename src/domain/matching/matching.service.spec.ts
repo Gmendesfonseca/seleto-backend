@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { MatchingService } from './matching.service';
 import { TsMatchEngine } from './match-engine';
+import { DegreeType } from '../persons/person-formation.model';
 import { ProficiencyLevel } from '../persons/person-competence.model';
 import { RequirementPriority } from '../competences/vacancy-competence-requirement.model';
 
@@ -27,7 +28,7 @@ const persons: Record<string, { competences: any[]; experiences: any[]; formatio
     experiences: [
       { personId: 'junior', startDate: new Date('2025-06-01'), endDate: new Date('2026-01-01') },
     ],
-    formations: [{ personId: 'junior' }],
+    formations: [{ personId: 'junior', degree: DegreeType.CERTIFICATE }],
   },
   senior: {
     competences: [
@@ -60,7 +61,10 @@ const persons: Record<string, { competences: any[]; experiences: any[]; formatio
       { personId: 'senior', startDate: new Date('2015-01-01'), endDate: null },
       { personId: 'senior', startDate: new Date('2010-01-01'), endDate: new Date('2014-12-31') },
     ],
-    formations: [{ personId: 'senior' }, { personId: 'senior' }],
+    formations: [
+      { personId: 'senior', degree: DegreeType.HIGH_SCHOOL },
+      { personId: 'senior', degree: DegreeType.BACHELOR },
+    ],
   },
   noCompetences: {
     competences: [],
@@ -169,6 +173,18 @@ describe('MatchingService.recalculateForVacancy', () => {
     const rows = repository.bulkUpsert.mock.calls.flatMap(([batch]: any[]) => batch);
     expect(rows.map((row: any) => row.personId).sort()).toEqual(Object.keys(persons).sort());
     expect(rows.every((row: any) => row.vacancyId === vacancyId)).toBe(true);
+  });
+
+  it('scores the stored degree of each formation', async () => {
+    const { service, repository } = buildService(vacancies.senior_onsite);
+
+    await service.recalculateForVacancy(vacancyId);
+
+    const rows = repository.bulkUpsert.mock.calls.flatMap(([batch]: any[]) => batch);
+    const education = Object.fromEntries(
+      rows.map((row: any) => [row.personId, row.scoreBreakdown.education_match]),
+    );
+    expect(education).toMatchObject({ senior: 100, junior: 75, bare: 60 });
   });
 
   it('passes the caller transaction to every read and write', async () => {
