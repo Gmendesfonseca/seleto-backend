@@ -4,7 +4,9 @@ import {
   claims,
   EMAIL,
   ledgerBalance,
+  marketplaceGet,
   moneyPattern,
+  UI_URL,
   openAs,
   signIn,
   signOut,
@@ -23,6 +25,7 @@ test('company posts a gig, a candidate bids, the company accepts, funds and rele
 }) => {
   const title = `Landing page ${Date.now()}`;
   const profileId = claims(await apiSignIn(EMAIL.candidate)).profileId;
+  const companyToken = await apiSignIn(EMAIL.company);
   const payable = `candidate_payable:${profileId}`;
   const payableBefore = await ledgerBalance(payable);
 
@@ -74,4 +77,28 @@ test('company posts a gig, a candidate bids, the company accepts, funds and rele
   await expect(balance(ledger, page, payable)).toContainText(
     moneyPattern(payableBefore + BID_CENTS + EXPECTED_PAYABLE_OFFSET),
   );
+
+  // The list is read from the server (mine=true), so a reload keeps the awarded gig.
+  const [{ status }] = (
+    await marketplaceGet<{ id: number; status: string }[]>('/gigs?mine=true', companyToken)
+  ).filter((gig) => gig.id === gigId);
+  expect(status).not.toBe('open');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ledger balances' })).toBeVisible();
+  await page.getByRole('link', { name: 'Marketplace' }).click();
+  const awarded = page.getByRole('listitem').filter({ hasText: title });
+  await expect(awarded.locator('.mkt-badge')).toHaveText(status);
+  await signOut(page);
+
+  await signIn(page, 'candidate');
+  await page.getByRole('link', { name: 'Marketplace' }).click();
+  const myBids = page.getByRole('region', { name: 'My bids' });
+  const myBid = myBids.getByRole('listitem').filter({ hasText: title });
+  await expect(myBid).toContainText('accepted');
+  await expect(myBid).toContainText(moneyPattern(BID_CENTS));
+
+  // The browser no longer reaches the ledger: only the marketplace reads it, server-side.
+  const account = encodeURIComponent(`escrow:${gigId}`);
+  const proxied = await fetch(`${UI_URL}/ledger-api/balances/${account}`);
+  expect(proxied.status).toBe(404);
 });

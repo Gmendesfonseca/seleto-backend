@@ -58,3 +58,24 @@ test('funding with a lagging ledger keeps the timeout message and a retry that f
   await page.waitForTimeout(5_000);
   expect(await ledgerBalance(account)).toBe(AWARDED_CENTS);
 });
+
+test('balances show the unavailable message while the ledger is down and recover on retry', async ({
+  page,
+}) => {
+  const { escrow } = await openAwardedGig(page);
+  await expect(escrow).toContainText('pending');
+  const balances = page.getByRole('region', { name: 'Ledger balances' });
+  service('stop', 'ledger');
+  try {
+    await balances.getByRole('button', { name: 'Refresh' }).click();
+    await expect(balances.getByRole('alert')).toContainText('balances are unavailable');
+  } finally {
+    service('restore', 'ledger');
+  }
+
+  // The ledger accepts connections shortly after the container is up.
+  await expect(async () => {
+    await balances.getByRole('button', { name: 'Try again' }).click();
+    await expect(balances.getByText('No entries yet').first()).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+});
