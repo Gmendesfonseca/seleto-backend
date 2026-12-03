@@ -47,10 +47,15 @@ type NotificationProperties = {
   SQS_QUEUE_URL: string;
 };
 
+type MatchingProperties = {
+  MATCHING_ENGINE: 'ts' | 'rust';
+};
+
 export type ConfigProperties = DatabaseProperties &
   ApplicationProperties &
   RedisProperties &
-  NotificationProperties;
+  NotificationProperties &
+  MatchingProperties;
 
 const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   DRIVE_DISK: Joi.string().valid('local', 's3').default('local'),
@@ -112,6 +117,7 @@ const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   FRONTEND_URL: Joi.string().uri().required(),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().integer().required(),
+  MATCHING_ENGINE: Joi.string().valid('ts', 'rust').default('ts'),
   OUTBOX_RELAY_ENABLED: Joi.string().valid('true', 'false').optional(),
   SQS_ENDPOINT: Joi.string().uri().allow('').optional(),
   SQS_REGION: Joi.string().default('us-east-1'),

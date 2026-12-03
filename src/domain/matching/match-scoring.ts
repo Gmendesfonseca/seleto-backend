@@ -78,6 +78,11 @@ function toDateTime(value: unknown): DateTime | null {
   return DateTime.fromJSDate(jsDate);
 }
 
+/** The instant `toDateTime` would read from the value, as epoch milliseconds. */
+export function toEpochMillis(value: unknown): number | null {
+  return toDateTime(value)?.toMillis() ?? null;
+}
+
 function scoreCompetences(person: ScoringPerson, requirements: ScoringRequirement[]) {
   if (requirements.length === 0) {
     return { score: 100, matchedCount: 0, requiredCount: 0, totalCount: 0 };

@@ -16,6 +16,7 @@ import { Application } from '../applications/application.model';
 import { Transaction } from 'sequelize';
 import { DateTime } from 'luxon';
 import { ScoringPerson, scoreMatch, toScoringVacancy } from './match-scoring';
+import { MATCH_ENGINE, MatchEngine } from './match-engine';
 
 const RECALCULATION_CHUNK_SIZE = 1000;
 
@@ -38,6 +39,8 @@ export class MatchingService implements MatchingServiceInterface {
     private readonly personExperienceModel: typeof PersonExperience,
     @InjectModel(PersonFormation)
     private readonly personFormationModel: typeof PersonFormation,
+    @Inject(MATCH_ENGINE)
+    private readonly engine: MatchEngine,
   ) {}
 
   async recalculateForVacancy(vacancyId: string, transaction?: Transaction): Promise<void> {
@@ -63,10 +66,12 @@ export class MatchingService implements MatchingServiceInterface {
       const chunk = personIds.slice(i, i + RECALCULATION_CHUNK_SIZE);
       const persons = await this.loadScoringPersons(chunk, transaction);
       const calculatedAt = new Date();
-      const rows = [...persons].map(([personId, person]) => ({
+      const personIdsInOrder = [...persons.keys()];
+      const scores = this.engine.scoreBatch(scoringVacancy, [...persons.values()], now);
+      const rows = personIdsInOrder.map((personId, index) => ({
         personId,
         vacancyId,
-        ...scoreMatch(person, scoringVacancy, now),
+        ...scores[index],
         calculatedAt,
       }));
       await this.repository.bulkUpsert(rows, transaction);
