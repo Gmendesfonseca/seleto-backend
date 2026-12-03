@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiSignIn, awardGig, EMAIL, openAs, service } from './helpers';
+import { apiSignIn, awardGig, EMAIL, ledgerBalance, openAs, service } from './helpers';
+
+// Matches the bid amount awardGig accepts.
+const AWARDED_CENTS = 7_000;
 
 // These tests stop a demo service, so they must not run next to anything else.
 test.describe.configure({ mode: 'serial' });
@@ -24,21 +27,34 @@ test('funding is refused with a clear message while the payment provider is down
   }
 });
 
-test('funding that never settles shows a timeout message with a retry', async ({ page }) => {
+test('funding with a lagging ledger keeps the timeout message and a retry that funds once', async ({
+  page,
+}) => {
   const { gigId, escrow } = await openAwardedGig(page);
-  // The marketplace marks the escrow funded as soon as the provider's webhook lands, and the page
-  // then drops its own timeout message. Reporting the escrow as pending keeps the page waiting
-  // for a webhook that never comes, which is the case the message exists for.
-  await page.route(`**/marketplace-api/gigs/${gigId}/escrow`, async (route) => {
-    if (route.request().method() !== 'GET') return route.continue();
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), status: 'pending' } });
-  });
+  const account = `escrow:${gigId}`;
+  // The ledger is fed by the marketplace's outbox relay. With the relay stopped the escrow still
+  // becomes funded, but its balance never reaches the ledger, which is the case the message is for.
+  service('stop', 'marketplace-relay');
+  try {
+    await escrow.getByRole('button', { name: 'Fund escrow' }).click();
+    await expect(escrow.getByRole('status')).toContainText('payment provider');
+    // The page only re-reads the escrow when its polling gives up, so "funded" shows up together
+    // with the timeout message, and the message must survive that status change.
+    const timeout = page.getByRole('alert');
+    await expect(timeout).toContainText('This is taking longer than expected', { timeout: 60_000 });
+    await expect(escrow).toContainText('funded');
+    await expect(timeout).toContainText('This is taking longer than expected');
+    await expect(page.getByRole('button', { name: 'Retry funding' })).toBeVisible();
+    expect(await ledgerBalance(account)).toBe(0);
+  } finally {
+    service('restore', 'marketplace-relay');
+  }
 
-  await escrow.getByRole('button', { name: 'Fund escrow' }).click();
-  await expect(escrow.getByRole('status')).toContainText('payment provider');
-  await expect(page.getByRole('alert')).toContainText('This is taking longer than expected', {
-    timeout: 60_000,
-  });
-  await expect(page.getByRole('button', { name: 'Retry funding' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry funding' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0, { timeout: 30_000 });
+  await expect(escrow.getByRole('button', { name: 'Release to candidate' })).toBeVisible();
+  await expect.poll(() => ledgerBalance(account), { timeout: 30_000 }).toBe(AWARDED_CENTS);
+  // A second charge would add another funding to the escrow account.
+  await page.waitForTimeout(5_000);
+  expect(await ledgerBalance(account)).toBe(AWARDED_CENTS);
 });
