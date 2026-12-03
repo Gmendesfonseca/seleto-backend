@@ -40,3 +40,9 @@ yarn.lock
 
 # Lock files
 yarn.lock
+
+# Demo browser tests
+/e2e-demo/node_modules
+/e2e-demo/.browsers
+/e2e-demo/playwright-report
+/e2e-demo/test-results
