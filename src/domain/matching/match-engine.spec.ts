@@ -91,7 +91,7 @@ describe('RustMatchEngine marshalling', () => {
     expect(nativePersons[0]).toEqual({
       competences: [{ competenceId: 'ts', proficiencyLevel: 'expert', yearsOfExperience: 3 }],
       experiences: [{ startMs: Date.parse('2020-01-01T00:00:00Z'), endMs: undefined }],
-      formations: [{ degreeType: undefined }],
+      formations: [{ degree: undefined }],
     });
     expect(nowMs).toBe(now.toMillis());
   });

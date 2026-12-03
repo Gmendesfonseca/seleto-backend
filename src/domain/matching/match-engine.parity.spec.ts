@@ -1,5 +1,6 @@
 import { existsSync } from 'fs';
 import { DateTime } from 'luxon';
+import { DegreeType } from '../persons/person-formation.model';
 import { defaultNativeAddonPath, loadNativeAddon, RustMatchEngine } from './match-engine';
 import { MatchScore, ScoringPerson, ScoringVacancy, scoreMatch } from './match-scoring';
 
@@ -42,7 +43,7 @@ type Random = ReturnType<typeof makeRandom>;
 const LEVELS = ['entry', 'junior', 'mid', 'senior', 'lead'];
 const PROFICIENCIES = ['beginner', 'intermediate', 'advanced', 'expert'];
 const PRIORITIES = ['required', 'preferred', 'nice_to_have'];
-const DEGREES = ['bachelor', 'master', 'doctorate', 'associate', 'certificate', 'high_school'];
+const DEGREES = Object.values(DegreeType);
 const UNICODE_IDS = [
   'ünï-çødé-日本語',
   '😀-emoji-🚀',
@@ -128,7 +129,7 @@ function randomPerson(random: Random, vacancy: ScoringVacancy, pool: string[]): 
   });
 
   const formations = Array.from({ length: random.int(0, 3) }, () =>
-    random.chance(0.4) ? {} : { degree_type: random.pick([...DEGREES, null, undefined]) },
+    random.chance(0.4) ? {} : { degree: random.pick([...DEGREES, null, undefined]) },
   );
   return { competences, experiences, formations };
 }
@@ -264,14 +265,14 @@ suite('scoring parity: ts scoreMatch vs rust scoreBatch', () => {
           { startDate: null, endDate: new Date(NOW.toMillis()) },
           { startDate: new Date(NOW.toMillis()), endDate: new Date(NOW.toMillis() - YEAR_MS) },
         ],
-        formations: [{ degree_type: 'master' }, {}],
+        formations: [{ degree: DegreeType.MASTER }, {}],
       },
       {
         competences: [
           { competence_id: 'b', proficiency_level: 'advanced' as never, years_of_experience: null },
         ],
         experiences: [{ startDate: new Date(NOW.toMillis() + YEAR_MS), endDate: null }],
-        formations: [{ degree_type: 'certificate' }],
+        formations: [{ degree: DegreeType.CERTIFICATE }],
       },
     ];
     for (const vacancy of vacancies) {
