@@ -47,6 +47,7 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
       }
       if (filters.dateTo) {
         where.createdAt = {
+          ...where.createdAt,
           [Op.lte]: new Date(filters.dateTo),
         };
       }
