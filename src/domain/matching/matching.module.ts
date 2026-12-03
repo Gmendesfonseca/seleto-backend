@@ -14,7 +14,7 @@ import { CandidateVacancyMatchSequelizeRepository } from './repositories/candida
 import { CandidateVacancyMatchRepository } from './interfaces/candidate-vacancy-match.repository.interface';
 import { MatchingServiceInterface } from './interfaces/matching.service.interface';
 import { CompetenceModule } from '../competences/competence.module';
-import { ConfigService } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MATCH_ENGINE, createMatchEngine } from './match-engine';
 
 @Module({
@@ -30,6 +30,7 @@ import { MATCH_ENGINE, createMatchEngine } from './match-engine';
       Application,
     ]),
     CompetenceModule,
+    ConfigModule,
   ],
   controllers: [MatchingController],
   providers: [
