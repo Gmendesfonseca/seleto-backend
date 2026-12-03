@@ -9,10 +9,11 @@ Recruitment and selection platform (ATS) API. Companies open vacancies, define t
 Needs Docker with Compose v2 and network access (the build clones four pinned repos, [seleto-notifications](https://github.com/Gmendesfonseca/seleto-notifications), [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe), [seleto-marketplace](https://github.com/Gmendesfonseca/seleto-marketplace) and [seleto-ledger](https://github.com/Gmendesfonseca/seleto-ledger)). Everything binds to `127.0.0.1` in the 15xxx range, so it does not clash with a local Postgres, Redis or dev server.
 
 ```bash
-docker compose -f compose.demo.yaml up -d --build   # API, ranking UI, Mailpit, Jaeger, notifications service, gig marketplace with its fake PSP and outbox relay, Go ledger; migrated and seeded
+docker compose -f compose.demo.yaml up -d --build --wait   # API, ranking UI, Mailpit, Jaeger, notifications service, gig marketplace with its fake PSP and outbox relay, Go ledger; migrated and seeded
 scripts/demo-smoke.sh                               # curls every link in the tour below, checks the email and the trace
 scripts/demo-marketplace.sh                         # gig -> bid -> accept -> fund with real Seleto tokens; one funded escrow despite duplicate webhooks
 scripts/demo-ledger.sh                              # fund -> release, then the double-entry ledger: balances, a replayed event, a kill and restart
+(cd e2e-demo && npm ci && npx playwright install chromium && npx playwright test)   # the same flow in a browser, signed in
 ```
 
 Changing the code instead? See [docs/development.md](docs/development.md). The whole system can also run on a local kind cluster, with Argo CD and an observability stack, via [seleto-platform](https://github.com/Gmendesfonseca/seleto-platform).
@@ -64,7 +65,8 @@ flowchart LR
 | Link | What to look at |
 |---|---|
 | [Swagger UI](http://localhost:15000/docs) | The OpenAPI contract (`openapi.json`, checked by `npm run openapi:check`). Get a token from `POST /auth/signin` with the demo login below, click Authorize and try `GET /vacancies/{id}/best-candidates` |
-| [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host loading an Rsbuild remote. Open "Vacancy ranking" for the seeded vacancy |
+| [Ranking UI](http://localhost:15173) | The micro-frontend from [seleto-mfe](https://github.com/Gmendesfonseca/seleto-mfe): a Vite host with a sign-in page, loading an Rsbuild ranking remote and a Vite marketplace remote that share one auth instance ([ADR 0002](https://github.com/Gmendesfonseca/seleto-mfe/blob/dab28d20575db04412f77f21e1fc2505b845bf15/docs/adr/0002-vite-remote-shared-auth.md)). Sign in with a demo user below, then open "Vacancy ranking" as the company |
+| [Marketplace screen](http://localhost:15173/marketplace) | The same UI, signed in as the company: post a gig, then as a candidate bid on it, then as the company accept, fund the escrow, wait for it to read `funded` and release it. The Ledger balances panel shows `escrow:<gig>` back at 0 and the candidate's payable account holding the bid. `e2e-demo/` drives this flow in a browser (see below) |
 | [Mailpit](http://localhost:15025) | The one email the candidate got when the seed moved Ana Ribeiro's application to "interview", sent by the Elixir service (header `X-Seleto-Sender: elixir`) |
 | [Jaeger](http://localhost:15686) | One trace across two services: `seleto-backend` (the `PUT` request and `outbox.relay publish`) and `seleto-notifications` (`sqs process candidate-notification` and `smtp send`) |
 | [Ranking UI](http://localhost:15173), live status | Open the ranking and change an application's status (Swagger `PUT /applications/{id}` or `node scripts/demo-live-check.mjs`): the Status column updates in place and the indicator reads `live`, over a Phoenix Channels socket from the notifications service ([ADR 0006](docs/adr/0006-live-status-over-phoenix-channels.md)) |
@@ -75,7 +77,9 @@ flowchart LR
 | [Perf results](perf/results/recompute.md) | Before/after numbers for the batched match recompute, plus the [baseline](perf/results/baseline.md) |
 | [ADRs](docs/adr) | Why: batch recompute, Terraform emulator, transactional outbox, notification strangler, Elixir owns notifications, live status over Phoenix Channels |
 
-Demo login (company): `talent@acme.example.com` / `demo-only-not-a-secret`. Candidates are `ana@`, `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com` with the same password. All values are demo-only.
+Sign in at the Ranking UI with one of two demo users, both with password `demo-only-not-a-secret`: the company `talent@acme.example.com` (ranking, post gigs, accept, fund, release) or the candidate `ana@candidates.example.com` (open gigs, bid). The other candidates are `bruno@`, `carla@`, `diego@` and `elisa@candidates.example.com`. Open the UI as `http://localhost:15173`, not `127.0.0.1`: the API's CORS allows only that origin. All values are demo-only.
+
+`e2e-demo/` is a Playwright suite for the running demo: the full gig-to-release flow, a wrong password, another company's gig refused, the ranking after sign-in, 375px and 1440px layouts, a refused funding while the payment provider is down and the funding timeout message. Run it with `cd e2e-demo && npm ci && npx playwright install chromium && npx playwright test`; CI runs it in the `demo` job and keeps the report and traces as an artifact on failure.
 
 `scripts/demo-smoke.sh` curls the links above and fails on a non-2xx answer or a missing email or trace. Clean up with `docker compose -f compose.demo.yaml down -v`, which removes the containers and their data. Restarting Mailpit or Jaeger alone drops their in-memory data; `docker compose -f compose.demo.yaml run --rm seed` recreates it.
 

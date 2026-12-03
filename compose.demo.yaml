@@ -264,9 +264,14 @@ services:
     build: *marketplace-build
     image: seleto-demo-marketplace:local
     command: ["bin/outbox_relay"]
-    # The image's HTTP healthcheck does not apply: the relay serves nothing.
+    # The image's HTTP healthcheck does not apply: the relay serves nothing and exposes no health
+    # signal, so the check is that the container's main process is still the relay.
     healthcheck:
-      disable: true
+      test: ["CMD-SHELL", "grep -qa outbox_relay /proc/1/cmdline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
     environment:
       <<: [*marketplace-env, *aws-env]
       AWS_ENDPOINT_URL: http://floci:4566
@@ -325,21 +330,26 @@ services:
 
   mfe:
     build:
-      # Single line to update: replace fdd4833b5b461ba73cd6e19b1761204ccac71710 with the pushed seleto-mfe commit.
+      # Single line to update: replace dab28d20575db04412f77f21e1fc2505b845bf15 with the pushed seleto-mfe commit.
       # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
-      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#fdd4833b5b461ba73cd6e19b1761204ccac71710}
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#dab28d20575db04412f77f21e1fc2505b845bf15}
     image: seleto-demo-mfe:local
     environment:
+      # Open the UI at http://localhost:15173: the API's CORS allows that origin, not 127.0.0.1.
       SELETO_API_URL: http://localhost:15000/api/v1
-      SELETO_API_INTERNAL_URL: http://api:5000/api/v1
-      SELETO_LOGIN_EMAIL: talent@acme.example.com
-      SELETO_LOGIN_PASSWORD: demo-only-not-a-secret
       SELETO_NOTIFICATIONS_SOCKET_URL: ws://localhost:15400/socket
+      # Proxied by the UI's nginx at /marketplace-api/ and /ledger-api/balances/ (balance reads only).
+      SELETO_MARKETPLACE_URL: http://marketplace:3000
+      SELETO_LEDGER_URL: http://ledger:8080
     ports:
       - "127.0.0.1:15173:80"
     depends_on:
       seed:
         condition: service_completed_successfully
+      marketplace:
+        condition: service_started
+      ledger:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/remote/mf-manifest.json"]
       interval: 3s
