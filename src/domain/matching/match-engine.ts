@@ -53,13 +53,12 @@ export interface NativeAddon {
   scoreBatch(vacancy: NativeVacancy, persons: NativePerson[], nowMs: number): MatchScore[];
 }
 
-export class RustMatchEngine implements MatchEngine {
-  readonly name = 'rust';
-
-  constructor(private readonly addon: NativeAddon) {}
-
-  scoreBatch(vacancy: ScoringVacancy, persons: ScoringPerson[], now: DateTime): MatchScore[] {
-    const nativeVacancy: NativeVacancy = {
+export function toNativeBatch(
+  vacancy: ScoringVacancy,
+  persons: ScoringPerson[],
+): { vacancy: NativeVacancy; persons: NativePerson[] } {
+  return {
+    vacancy: {
       level: vacancy.level ?? undefined,
       workMode: vacancy.work_mode ?? undefined,
       hasSalaryRange: Boolean(vacancy.salaryMin || vacancy.salaryMax),
@@ -68,8 +67,8 @@ export class RustMatchEngine implements MatchEngine {
         priority: requirement.priority,
         minimumYearsExperience: requirement.minimum_years_experience ?? undefined,
       })),
-    };
-    const nativePersons: NativePerson[] = persons.map((person) => ({
+    },
+    persons: persons.map((person) => ({
       competences: person.competences.map((competence) => ({
         competenceId: competence.competence_id,
         proficiencyLevel: competence.proficiency_level,
@@ -82,8 +81,18 @@ export class RustMatchEngine implements MatchEngine {
       formations: person.formations.map((formation) => ({
         degreeType: formation.degree_type ?? undefined,
       })),
-    }));
-    return this.addon.scoreBatch(nativeVacancy, nativePersons, now.toMillis());
+    })),
+  };
+}
+
+export class RustMatchEngine implements MatchEngine {
+  readonly name = 'rust';
+
+  constructor(private readonly addon: NativeAddon) {}
+
+  scoreBatch(vacancy: ScoringVacancy, persons: ScoringPerson[], now: DateTime): MatchScore[] {
+    const batch = toNativeBatch(vacancy, persons);
+    return this.addon.scoreBatch(batch.vacancy, batch.persons, now.toMillis());
   }
 }
 
