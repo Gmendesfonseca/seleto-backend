@@ -15,7 +15,7 @@ scripts/demo-marketplace.sh                         # gig -> bid -> accept -> fu
 scripts/demo-ledger.sh                              # fund -> release, then the double-entry ledger: balances, a replayed event, a kill and restart
 ```
 
-Changing the code instead? See [docs/development.md](docs/development.md).
+Changing the code instead? See [docs/development.md](docs/development.md). The whole system can also run on a local kind cluster, with Argo CD and an observability stack, via [seleto-platform](https://github.com/Gmendesfonseca/seleto-platform).
 
 ## System
 
