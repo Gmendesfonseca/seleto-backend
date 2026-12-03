@@ -43,7 +43,7 @@ x-api-env: &api-env
 
 x-marketplace-build: &marketplace-build
   # Pinned seleto-marketplace commit; MARKETPLACE_CONTEXT overrides it with a local checkout.
-  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#cc8bd99f85b49ac8101e293b7dea6f523c4f4f2a}
+  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#5ad622495b7ff6452670f09f1815f15f9f257d5e}
   target: production
 
 x-aws-env: &aws-env
@@ -251,7 +251,10 @@ services:
   marketplace:
     build: *marketplace-build
     image: seleto-demo-marketplace:local
-    environment: *marketplace-env
+    environment:
+      <<: *marketplace-env
+      # Server-side balance reads for GET /gigs/:id/balances; the browser never talks to the ledger.
+      LEDGER_URL: http://ledger:8080
     ports:
       - "127.0.0.1:15300:3000"
     depends_on:
@@ -259,6 +262,8 @@ services:
         condition: service_completed_successfully
       psp:
         condition: service_healthy
+      ledger:
+        condition: service_started
 
   marketplace-relay:
     build: *marketplace-build
@@ -319,7 +324,7 @@ services:
   psp:
     build:
       # Pinned seleto-marketplace commit (psp/ subdirectory); PSP_CONTEXT overrides it with a local checkout.
-      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#cc8bd99f85b49ac8101e293b7dea6f523c4f4f2a:psp}
+      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#5ad622495b7ff6452670f09f1815f15f9f257d5e:psp}
     image: seleto-demo-psp:local
     environment:
       PSP_WEBHOOK_SECRET: demo-only-psp-webhook-secret
@@ -330,25 +335,22 @@ services:
 
   mfe:
     build:
-      # Single line to update: replace 0ae241662b8a7adc53065784a5db0bf5af89bda4 with the pushed seleto-mfe commit.
+      # Single line to update: replace c963f7cd9ad1c77fbff8bd5fb66ed0a98aff7514 with the pushed seleto-mfe commit.
       # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
-      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#0ae241662b8a7adc53065784a5db0bf5af89bda4}
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#c963f7cd9ad1c77fbff8bd5fb66ed0a98aff7514}
     image: seleto-demo-mfe:local
     environment:
       # Open the UI at http://localhost:15173: the API's CORS allows that origin, not 127.0.0.1.
       SELETO_API_URL: http://localhost:15000/api/v1
       SELETO_NOTIFICATIONS_SOCKET_URL: ws://localhost:15400/socket
-      # Proxied by the UI's nginx at /marketplace-api/ and /ledger-api/balances/ (balance reads only).
+      # Proxied by the UI's nginx at /marketplace-api/. Balances come through the marketplace.
       SELETO_MARKETPLACE_URL: http://marketplace:3000
-      SELETO_LEDGER_URL: http://ledger:8080
     ports:
       - "127.0.0.1:15173:80"
     depends_on:
       seed:
         condition: service_completed_successfully
       marketplace:
-        condition: service_started
-      ledger:
         condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/remote/mf-manifest.json"]
