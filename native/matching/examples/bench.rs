@@ -69,7 +69,7 @@ fn build(count: usize) -> (Vacancy, Vec<Person>) {
                 })
                 .collect(),
             formations: if rng.next() < 0.8 {
-                vec![Formation { degree_type: None }]
+                vec![Formation { degree: None }]
             } else {
                 vec![]
             },
