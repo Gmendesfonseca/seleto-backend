@@ -27,7 +27,7 @@ Measured on the hot vacancy (10,000 applicants), median of 3: 31.4 s and 40,010 
 - PUT latency grows with the number of applicants: about 4 s at 10,000 (1.6 to 4.5 s observed), roughly linear beyond that. The request and one transaction stay open for that time; requests may hit proxy timeouts at much larger vacancies.
 - The transaction holds row locks on that vacancy's match rows until commit, so concurrent application creation for the same vacancy waits.
 - The vacancy ownership check no longer loads the vacancy graph (it joined applications x matches and could exhaust disk on large vacancies).
-- Known quirk kept for parity, not fixed here: the education score reads `degree_type`, which `PersonFormation` does not have (the attribute is `degree`), so it only distinguishes "has formations" (75) from "none" (60).
+- The education score reads the stored `degree` of each formation: BACHELOR, MASTER and DOCTORATE count as higher education (100), any other degree is 75, and no formations is 60. Scores stored before this fix need one recompute.
 
 ## Follow-ups (out of scope)
 
@@ -35,4 +35,3 @@ Measured on the hot vacancy (10,000 applicants), median of 3: 31.4 s and 40,010 
 - Rate limit on the endpoint (the global throttler of 60 requests/minute per IP).
 - Tenant scoping of `best-candidates` (any signed-in user can read any vacancy's ranking).
 - Move the recompute to a queue (async milestone) and return before it finishes.
-- Fix the education scoring field (`degree` vs `degree_type`).
