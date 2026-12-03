@@ -4,6 +4,8 @@ import { expect, type Page } from '@playwright/test';
 
 export const API_URL = process.env.DEMO_API_URL ?? 'http://localhost:15000/api/v1';
 export const UI_URL = process.env.DEMO_UI_URL ?? 'http://localhost:15173';
+// The ledger's own published port, an independent oracle: the browser path goes through the marketplace.
+export const LEDGER_URL = process.env.DEMO_LEDGER_URL ?? 'http://localhost:15401';
 export const PASSWORD = process.env.DEMO_PASSWORD ?? 'demo-only-not-a-secret';
 export const EMAIL = {
   company: 'talent@acme.example.com',
@@ -106,10 +108,14 @@ export async function postGigAs(token: string, title: string): Promise<number> {
 }
 
 export async function ledgerBalance(account: string): Promise<number> {
-  const response = await fetch(`${UI_URL}/ledger-api/balances/${encodeURIComponent(account)}`);
+  const response = await fetch(`${LEDGER_URL}/balances/${encodeURIComponent(account)}`);
   if (response.status === 404) return 0;
   if (!response.ok) throw new Error(`ledger ${account} -> ${response.status}`);
   return ((await response.json()) as { balanceCents: number }).balanceCents;
+}
+
+export async function marketplaceGet<T>(path: string, token: string): Promise<T> {
+  return json<T>(`${UI_URL}/marketplace-api${path}`, {}, token);
 }
 
 export function moneyPattern(cents: number): RegExp {
