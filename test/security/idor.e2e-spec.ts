@@ -20,6 +20,7 @@ import { ApplicationServiceInterface } from '../../src/domain/applications/inter
 import { ApplicationController } from '../../src/domain/applications/application.controller';
 import { MatchingController } from '../../src/domain/matching/matching.controller';
 import { MatchingService } from '../../src/domain/matching/matching.service';
+import { MATCH_ENGINE, TsMatchEngine } from '../../src/domain/matching/match-engine';
 import { CandidateVacancyMatchRepository } from '../../src/domain/matching/interfaces/candidate-vacancy-match.repository.interface';
 import { Person } from '../../src/domain/persons/person.model';
 import { Vacancy } from '../../src/domain/vacancies/vacancy.model';
@@ -122,6 +123,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
         { provide: VacancyResponsibilityRepository, useValue: bulkStub },
         { provide: VacancyStepRepository, useValue: stepRepo },
         MatchingService,
+        { provide: MATCH_ENGINE, useValue: new TsMatchEngine() },
         { provide: CandidateVacancyMatchRepository, useValue: matchRepo },
         { provide: getModelToken(Vacancy), useValue: vacancyModel },
         { provide: getModelToken(Person), useValue: stub },
