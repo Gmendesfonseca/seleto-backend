@@ -1,0 +1,14 @@
+{
+  "name": "seleto-demo-e2e",
+  "private": true,
+  "description": "Browser e2e against the running reviewer demo (compose.demo.yaml)",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^22.10.0",
+    "typescript": "~5.9.0"
+  }
+}
