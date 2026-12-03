@@ -190,7 +190,6 @@ The full list, with severity and file references, is in the [threat model](docs/
 - The rate limiter keeps counters in memory, so several instances don't share a budget.
 - `GET /competences` is not paginated, and a concurrent duplicate competence name returns 500 instead of 409.
 - Match scores are not recomputed when a candidate's competences change, and the recompute on requirement change runs synchronously.
-- The education score reads a `degree_type` field that formations don't have, so it is 75 with any formation and 60 without.
 - The OpenAPI document marks `minScore` on best-candidates as required, but it is optional.
 
 ### v1 baseline
