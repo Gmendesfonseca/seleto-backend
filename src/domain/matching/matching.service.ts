@@ -103,7 +103,7 @@ export class MatchingService implements MatchingServiceInterface {
       }),
       this.personFormationModel.findAll({
         where: { personId: personIds },
-        attributes: ['personId'],
+        attributes: ['personId', 'degree'],
         raw: true,
         transaction,
       }),
@@ -114,8 +114,7 @@ export class MatchingService implements MatchingServiceInterface {
     );
     for (const row of competences) result.get(row.person_id)?.competences.push(row);
     for (const row of experiences) result.get(row.personId)?.experiences.push(row);
-    // The scorer only needs to know that a formation exists (see calculateMatch)
-    for (const row of formations) result.get(row.personId)?.formations.push({});
+    for (const row of formations) result.get(row.personId)?.formations.push({ degree: row.degree });
     return result;
   }
 
@@ -157,8 +156,7 @@ export class MatchingService implements MatchingServiceInterface {
       {
         competences: person.competences || [],
         experiences: person.experiences || [],
-        // PersonFormation has no `degree_type` attribute: the scorer only sees that formations exist
-        formations: (person.formations || []) as ScoringPerson['formations'],
+        formations: person.formations || [],
       },
       toScoringVacancy(vacancy),
     );

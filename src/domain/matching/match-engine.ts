@@ -46,7 +46,7 @@ interface NativePerson {
     yearsOfExperience?: number;
   }[];
   experiences: { startMs?: number; endMs?: number }[];
-  formations: { degreeType?: string }[];
+  formations: { degree?: string }[];
 }
 
 export interface NativeAddon {
@@ -79,7 +79,7 @@ export function toNativeBatch(
         endMs: toEpochMillis(experience.endDate) ?? undefined,
       })),
       formations: person.formations.map((formation) => ({
-        degreeType: formation.degree_type ?? undefined,
+        degree: formation.degree ?? undefined,
       })),
     })),
   };

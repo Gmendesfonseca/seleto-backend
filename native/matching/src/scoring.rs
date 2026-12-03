@@ -46,7 +46,7 @@ pub struct Experience {
 #[cfg_attr(feature = "addon", napi(object))]
 #[derive(Debug, Clone)]
 pub struct Formation {
-    pub degree_type: Option<String>,
+    pub degree: Option<String>,
 }
 
 #[cfg_attr(feature = "addon", napi(object))]
@@ -262,8 +262,8 @@ fn score_education(person: &Person) -> f64 {
     }
     let higher = person.formations.iter().any(|f| {
         matches!(
-            f.degree_type.as_deref(),
-            Some("bachelor") | Some("master") | Some("doctorate")
+            f.degree.as_deref(),
+            Some("BACHELOR") | Some("MASTER") | Some("DOCTORATE")
         )
     });
     if higher {
@@ -528,13 +528,13 @@ mod tests {
     fn education_and_unknown_labels() {
         let masters = Person {
             formations: vec![Formation {
-                degree_type: Some("master".into()),
+                degree: Some("MASTER".into()),
             }],
             ..bare_person()
         };
         assert_eq!(score_education(&masters), 100.0);
         let other = Person {
-            formations: vec![Formation { degree_type: None }],
+            formations: vec![Formation { degree: None }],
             ..bare_person()
         };
         assert_eq!(score_education(&other), 75.0);
@@ -557,7 +557,7 @@ mod tests {
         let persons = vec![
             bare_person(),
             Person {
-                formations: vec![Formation { degree_type: None }],
+                formations: vec![Formation { degree: None }],
                 ..bare_person()
             },
         ];
