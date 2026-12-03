@@ -113,8 +113,9 @@ main() {
   check "Swagger UI" "$API/docs"
   check "OpenAPI JSON" "$API/docs-json" '"openapi"'
   check "Ranking UI" "$UI/"
-  check "Ranking UI config" "$UI/config.js" '"token":"ey'
+  check "Ranking UI config" "$UI/config.js" '"apiUrl"'
   check "Ranking remote manifest" "$UI/remote/mf-manifest.json" '"name": *"ranking"'
+  check "Marketplace remote manifest" "$UI/marketplace-remote/mf-manifest.json" '"name"'
   check "Mailpit UI" "$MAILPIT/"
   check "Mailpit seeded email" "$MAILPIT/api/v1/messages" 'Your application for'
   check "Jaeger UI" "$JAEGER/"
