@@ -330,9 +330,9 @@ services:
 
   mfe:
     build:
-      # Single line to update: replace dab28d20575db04412f77f21e1fc2505b845bf15 with the pushed seleto-mfe commit.
+      # Single line to update: replace 0ae241662b8a7adc53065784a5db0bf5af89bda4 with the pushed seleto-mfe commit.
       # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
-      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#dab28d20575db04412f77f21e1fc2505b845bf15}
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#0ae241662b8a7adc53065784a5db0bf5af89bda4}
     image: seleto-demo-mfe:local
     environment:
       # Open the UI at http://localhost:15173: the API's CORS allows that origin, not 127.0.0.1.
