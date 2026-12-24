@@ -25,3 +25,21 @@ describe('CandidateVacancyMatchSequelizeRepository.findAll', () => {
     expect((model.findAll.mock.calls[0] as any[])[0].include).toBeUndefined();
   });
 });
+
+describe('CandidateVacancyMatchSequelizeRepository.upsert', () => {
+  it('writes with one atomic statement and returns the stored row', async () => {
+    const stored = { id: 'm-1', matchScore: 77 };
+    const model = { bulkCreate: jest.fn(), findOne: jest.fn(async () => stored) };
+    const repository = new CandidateVacancyMatchSequelizeRepository(model as never);
+
+    await expect(
+      repository.upsert({ personId: 'p-1', vacancyId: 'v-1', matchScore: 77 }),
+    ).resolves.toBe(stored);
+
+    expect(model.bulkCreate).toHaveBeenCalledWith(
+      [{ personId: 'p-1', vacancyId: 'v-1', matchScore: 77 }],
+      expect.objectContaining({ conflictAttributes: ['personId', 'vacancyId'] }),
+    );
+    expect(model.findOne).toHaveBeenCalledWith({ where: { personId: 'p-1', vacancyId: 'v-1' } });
+  });
+});
