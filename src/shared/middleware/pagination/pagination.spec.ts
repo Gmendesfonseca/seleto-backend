@@ -2,8 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { pageWindow, parsePage, toPaginatedList } from './pagination';
 
 describe('pagination', () => {
-  it('defaults to the first page of ten', () => {
-    expect(parsePage({})).toEqual({ page: 1, limit: 10 });
+  it('defaults to the first page at the maximum size', () => {
+    expect(parsePage({})).toEqual({ page: 1, limit: 30 });
   });
 
   it('turns a page into limit and offset', () => {

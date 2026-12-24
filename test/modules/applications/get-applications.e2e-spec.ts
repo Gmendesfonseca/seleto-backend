@@ -99,7 +99,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           dateFrom: undefined,
           dateTo: undefined,
         },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -137,7 +137,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           applicantId,
         }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -155,7 +155,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           vacancyId,
         }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -172,7 +172,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           status: 'pending',
         }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -195,7 +195,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           dateFrom,
           dateTo,
         }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -221,7 +221,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           dateFrom: '2024-01-01',
           dateTo: undefined,
         },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
   });
@@ -338,7 +338,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect(response.status).toBe(200);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
           expect.objectContaining({ status }),
-          { page: 1, limit: 10 },
+          { page: 1, limit: 30 },
         );
         jest.clearAllMocks();
       }

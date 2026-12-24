@@ -94,7 +94,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
             dateFrom: undefined,
             dateTo: undefined,
           },
-          { page: 1, limit: 10 },
+          { page: 1, limit: 30 },
         );
       });
 
@@ -121,7 +121,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
             dateFrom: undefined,
             dateTo: undefined,
           },
-          { page: 1, limit: 10 },
+          { page: 1, limit: 30 },
         );
       });
 
@@ -368,7 +368,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
         expect(response.body).toEqual(mockApplicationsListResponse);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
           { applicantId },
-          { page: 1, limit: 10 },
+          { page: 1, limit: 30 },
         );
       });
 
@@ -492,7 +492,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       expect(response.status).toBe(200);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         { applicantId: invalidId },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
   });

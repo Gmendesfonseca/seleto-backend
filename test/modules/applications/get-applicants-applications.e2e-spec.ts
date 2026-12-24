@@ -97,7 +97,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(response.body).toEqual(mockApplicantApplicationsResponse);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         { applicantId },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -147,7 +147,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         {
           applicantId: invalidApplicantId,
         },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -179,7 +179,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(response.status).toBe(200);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         { applicantId },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -198,7 +198,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(response.status).toBe(200);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         { applicantId },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
   });
@@ -324,7 +324,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         expect(response.status).toBe(200);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
           { applicantId: id },
-          { page: 1, limit: 10 },
+          { page: 1, limit: 30 },
         );
         jest.clearAllMocks();
       }
@@ -345,7 +345,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         {
           applicantId,
         },
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
       expect(mockApplicationService.findAll).toHaveBeenCalledTimes(1);
     });

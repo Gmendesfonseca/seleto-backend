@@ -221,7 +221,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
       expect(vacancyRepo.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ companyId: companyB }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
 
@@ -296,7 +296,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
       expect(vacancyRepo.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'published' }),
-        { page: 1, limit: 10 },
+        { page: 1, limit: 30 },
       );
     });
   });

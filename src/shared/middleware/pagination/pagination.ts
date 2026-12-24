@@ -7,8 +7,9 @@ import {
 import { ApiQuery } from '@nestjs/swagger';
 import { PaginatedList } from '../../interfaces/entities/pagination.interface';
 
-export const DEFAULT_PAGE_SIZE = 10;
 export const MAX_PAGE_SIZE = 30;
+// The maximum, so that a client which does not page loses as little as possible.
+export const DEFAULT_PAGE_SIZE = MAX_PAGE_SIZE;
 
 export interface Page {
   page: number;

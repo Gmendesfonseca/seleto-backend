@@ -2071,7 +2071,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -2132,7 +2132,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -2498,7 +2498,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -2608,7 +2608,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -2766,7 +2766,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -2832,7 +2832,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }
@@ -3780,7 +3780,7 @@
             "name": "limit",
             "required": false,
             "in": "query",
-            "description": "Page size, 10 by default and at most 30",
+            "description": "Page size, 30 by default and at most 30",
             "schema": {
               "type": "number"
             }

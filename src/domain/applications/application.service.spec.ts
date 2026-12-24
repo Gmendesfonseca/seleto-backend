@@ -129,15 +129,15 @@ describe('ApplicationService.update', () => {
     );
   });
 
-  it('lists the first ten applications by default, with the total of all matches', async () => {
+  it('lists the first thirty applications by default, with the total of all matches', async () => {
     const items = [{ id: 'app-1' }];
     const findAll = jest.fn().mockResolvedValue(items);
-    Object.assign(repository, { findAll, countByFilters: jest.fn().mockResolvedValue(25) });
+    Object.assign(repository, { findAll, countByFilters: jest.fn().mockResolvedValue(40) });
 
     await expect(service.findAll({ vacancyId: 'v-1' })).resolves.toEqual({
       data: items,
-      meta: { total: 25, currentPage: 1, lastPage: 3, perPage: 10 },
+      meta: { total: 40, currentPage: 1, lastPage: 2, perPage: 30 },
     });
-    expect(findAll).toHaveBeenCalledWith({ vacancyId: 'v-1' }, { page: 1, limit: 10 });
+    expect(findAll).toHaveBeenCalledWith({ vacancyId: 'v-1' }, { page: 1, limit: 30 });
   });
 });

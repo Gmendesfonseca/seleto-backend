@@ -120,7 +120,7 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 
 ## Pagination
 
-The application lists (`/applications`, `/vacancies/:id/applications`, `/applicants/:applicantId/applications`), the vacancy lists (`/vacancies`, `/vacancies/published`), `/steps` and `/addresses` answer `{ data, meta }` and take `page` and `limit`. The default page size is 10 and the maximum 30; a larger value is rejected with 400. `meta.total` counts every match, not only the page. The ranking UI reads the first vacancy of the list and the demo scripts read the first page of a vacancy's applications, so the default covers both.
+The application lists (`/applications`, `/vacancies/:id/applications`, `/applicants/:applicantId/applications`), the vacancy lists (`/vacancies`, `/vacancies/published`), `/steps` and `/addresses` answer `{ data, meta }` and take `page` and `limit`. The page size is 30 by default, which is also the maximum, so a client that does not page gets as many rows as one request can return; a larger value is rejected with 400. `meta.total` counts every match, not only the page. The ranking UI reads the first vacancy of the list and the demo scripts read the first page of a vacancy's applications, so the first page covers both.
 
 ## Architecture
 
