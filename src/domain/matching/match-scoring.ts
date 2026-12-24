@@ -41,7 +41,6 @@ export interface ScoringRequirement {
 export interface ScoringVacancy {
   level?: string | null;
   work_mode?: string | null;
-  location?: string | null;
   salaryMin?: number | null;
   salaryMax?: number | null;
   requirements: ScoringRequirement[];
@@ -221,7 +220,6 @@ export function scoreMatch(
 export function toScoringVacancy(vacancy: {
   level?: string | null;
   work_mode?: string | null;
-  location?: string | null;
   salaryMin?: number | null;
   salaryMax?: number | null;
   competence_requirements?: ScoringRequirement[];
@@ -229,7 +227,6 @@ export function toScoringVacancy(vacancy: {
   return {
     level: vacancy.level,
     work_mode: vacancy.work_mode,
-    location: vacancy.location,
     salaryMin: vacancy.salaryMin,
     salaryMax: vacancy.salaryMax,
     requirements: vacancy.competence_requirements ?? [],

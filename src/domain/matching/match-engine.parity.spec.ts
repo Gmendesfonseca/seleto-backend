@@ -92,7 +92,6 @@ function randomVacancy(random: Random, pool: string[]): ScoringVacancy {
       ? random.pick([null, undefined, 'unmapped-level', 'SENIOR', ''])
       : random.pick(LEVELS),
     work_mode: random.pick(['remote', 'onsite', 'hybrid', null, undefined]),
-    location: random.pick(['Sao Paulo', null, 'x'.repeat(500)]),
     salaryMin: random.pick([
       null,
       undefined,
