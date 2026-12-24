@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/sequelize';
 import { SpanKind } from '@opentelemetry/api';
+import { Op, Transaction } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { currentTraceparent, withSpan } from '../../infrastructure/tracing/trace-context';
 import { SqsNotificationPublisher } from './sqs-notification.publisher';
@@ -9,6 +10,7 @@ import { OutboxEvent } from './outbox-event.model';
 import { NotificationJobData } from './outbox.constants';
 
 const BATCH_SIZE = 50;
+const MAX_RETRY_DELAY_MS = 60_000;
 
 @Injectable()
 export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
@@ -50,42 +52,76 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Locks a batch of unpublished rows, sends each one to SQS and marks it published only after
-   * SQS accepted it, all in one transaction. A failure or crash before commit re-publishes the row
-   * on the next poll; the consumer deduplicates on the outbox id.
+   * Locks a batch of due rows, sends each one to SQS and marks it published only after SQS
+   * accepted it, all in one transaction. A crash before commit re-publishes the batch on the next
+   * poll; the consumer deduplicates on the outbox id. A row SQS rejects is retried later with a
+   * capped backoff and never dropped, so it does not hold back the rows behind it.
    */
   async relayBatch(): Promise<number> {
     return this.sequelize.transaction(async (transaction) => {
       const rows = await this.model.findAll({
-        where: { publishedAt: null },
-        order: [['createdAt', 'ASC']],
+        where: {
+          publishedAt: null,
+          [Op.or]: [{ nextAttemptAt: null }, { nextAttemptAt: { [Op.lte]: new Date() } }],
+        },
+        // Rows never attempted go first, so failing ones cannot fill the batch ahead of them.
+        order: [
+          ['nextAttemptAt', 'ASC NULLS FIRST'],
+          ['createdAt', 'ASC'],
+        ],
         limit: BATCH_SIZE,
         lock: transaction.LOCK.UPDATE,
         skipLocked: true,
         transaction,
       });
 
+      let published = 0;
       for (const row of rows) {
-        await withSpan(
-          'outbox.relay publish',
-          {
-            kind: SpanKind.PRODUCER,
-            parentTraceparent: row.traceparent,
-            attributes: { 'outbox.id': row.id, 'outbox.event_type': row.eventType },
-          },
-          async () => {
-            const data: NotificationJobData = {
-              outboxId: row.id,
-              eventType: row.eventType,
-              payload: row.payload as unknown as NotificationJobData['payload'],
-              traceparent: currentTraceparent() ?? row.traceparent,
-            };
-            await this.sqs.publish(data);
-          },
-        );
+        try {
+          await this.publish(row);
+        } catch (error) {
+          await this.scheduleRetry(row, error, transaction);
+          continue;
+        }
         await row.update({ publishedAt: new Date() }, { transaction });
+        published++;
       }
-      return rows.length;
+      return published;
     });
+  }
+
+  private publish(row: OutboxEvent): Promise<void> {
+    return withSpan(
+      'outbox.relay publish',
+      {
+        kind: SpanKind.PRODUCER,
+        parentTraceparent: row.traceparent,
+        attributes: { 'outbox.id': row.id, 'outbox.event_type': row.eventType },
+      },
+      async () => {
+        const data: NotificationJobData = {
+          outboxId: row.id,
+          eventType: row.eventType,
+          payload: row.payload as unknown as NotificationJobData['payload'],
+          traceparent: currentTraceparent() ?? row.traceparent,
+        };
+        await this.sqs.publish(data);
+      },
+    );
+  }
+
+  private async scheduleRetry(
+    row: OutboxEvent,
+    error: unknown,
+    transaction: Transaction,
+  ): Promise<void> {
+    const attempts = row.attempts + 1;
+    const lastError = error instanceof Error ? error.message : String(error);
+    const delayMs = Math.min(1000 * 2 ** attempts, MAX_RETRY_DELAY_MS);
+    this.logger.error(`Outbox row ${row.id} failed to publish (attempt ${attempts}): ${lastError}`);
+    await row.update(
+      { attempts, lastError, nextAttemptAt: new Date(Date.now() + delayMs) },
+      { transaction },
+    );
   }
 }

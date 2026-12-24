@@ -22,4 +22,13 @@ export class OutboxEvent extends Model<OutboxEvent> {
 
   @Column({ type: DataType.DATE, allowNull: true })
   publishedAt: Date | null;
+
+  @Column({ type: DataType.INTEGER, allowNull: false, defaultValue: 0 })
+  attempts: number;
+
+  @Column({ type: DataType.TEXT, allowNull: true })
+  lastError: string | null;
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  nextAttemptAt: Date | null;
 }
