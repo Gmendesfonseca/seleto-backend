@@ -4,7 +4,7 @@ import { Person } from '../person.model';
 import { PersonRepository } from '../interfaces/person.repository.interface';
 import { Person as PersonInterface, PersonFilters } from '../interfaces/person.interface';
 import { CreatePersonDto, UpdatePersonDto } from '../dto/person.dto';
-import { Op, WhereOptions } from 'sequelize';
+import { Op, WhereOptions, Transaction } from 'sequelize';
 import { PersonExperience } from '../person-experience.model';
 import { PersonCompetence } from '../person-competence.model';
 import { PersonFormation } from '../person-formation.model';
@@ -22,12 +22,15 @@ export class PersonSequelizeRepository implements PersonRepository {
     private readonly model: typeof Person,
   ) {}
 
-  async create(createPersonDto: CreatePersonDto): Promise<Person> {
+  async create(createPersonDto: CreatePersonDto, transaction?: Transaction): Promise<Person> {
     this.logger.debug('PersonSequelizeRepository.create: Called');
-    return this.model.create({
-      cpf: createPersonDto.cpf,
-      user_id: createPersonDto.userId,
-    } as Person);
+    return this.model.create(
+      {
+        cpf: createPersonDto.cpf,
+        user_id: createPersonDto.userId,
+      } as Person,
+      { transaction },
+    );
   }
 
   async findAll(filters?: PersonFilters): Promise<Person[]> {

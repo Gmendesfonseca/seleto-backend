@@ -17,20 +17,6 @@ export class CandidateVacancyMatchSequelizeRepository implements CandidateVacanc
     private readonly model: typeof CandidateVacancyMatch,
   ) {}
 
-  async create(data: Partial<CandidateVacancyMatch>): Promise<CandidateVacancyMatch> {
-    this.logger.debug('CandidateVacancyMatchSequelizeRepository.create: Called');
-    return this.model.create({
-      personId: data.personId,
-      vacancyId: data.vacancyId,
-      matchScore: data.matchScore,
-      scoreBreakdown: data.scoreBreakdown,
-      matchedCompetencesCount: data.matchedCompetencesCount || 0,
-      requiredCompetencesCount: data.requiredCompetencesCount || 0,
-      totalCompetencesCount: data.totalCompetencesCount || 0,
-      calculatedAt: data.calculatedAt || new Date(),
-    } as any);
-  }
-
   async findAll(filters?: CandidateVacancyMatchFilters): Promise<CandidateVacancyMatch[]> {
     this.logger.debug('CandidateVacancyMatchSequelizeRepository.findAll: Called');
     const where: WhereOptions<CandidateVacancyMatch> = {};
@@ -80,23 +66,6 @@ export class CandidateVacancyMatchSequelizeRepository implements CandidateVacanc
     });
   }
 
-  async update(id: string, data: Partial<CandidateVacancyMatch>): Promise<CandidateVacancyMatch> {
-    this.logger.debug('CandidateVacancyMatchSequelizeRepository.update: Called');
-    const match = await this.model.findByPk(id);
-    if (!match) {
-      throw new Error('Match not found');
-    }
-
-    return match.update({
-      match_score: data.matchScore,
-      score_breakdown: data.scoreBreakdown,
-      matched_competences_count: data.matchedCompetencesCount,
-      required_competences_count: data.requiredCompetencesCount,
-      total_competences_count: data.totalCompetencesCount,
-      calculated_at: data.calculatedAt || new Date(),
-    } as any);
-  }
-
   async delete(id: string): Promise<void> {
     this.logger.debug('CandidateVacancyMatchSequelizeRepository.delete: Called');
     await this.model.destroy({ where: { id } });
@@ -125,12 +94,9 @@ export class CandidateVacancyMatchSequelizeRepository implements CandidateVacanc
   async upsert(data: Partial<CandidateVacancyMatch>): Promise<CandidateVacancyMatch> {
     this.logger.debug('CandidateVacancyMatchSequelizeRepository.upsert: Called');
 
-    const existing = await this.findByPersonAndVacancy(data.personId!, data.vacancyId!);
-
-    if (existing) {
-      return this.update(existing.id, data);
-    } else {
-      return this.create(data);
-    }
+    // ON CONFLICT instead of find-then-write: two requests for the same pair must not collide.
+    await this.bulkUpsert([data]);
+    const stored = await this.findByPersonAndVacancy(data.personId!, data.vacancyId!);
+    return stored!;
   }
 }

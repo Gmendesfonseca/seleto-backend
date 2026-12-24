@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { AuthServiceInterface, SignInResponse, SignUpDto } from './interfaces';
-import { UsersServiceInterface } from '../users/interfaces';
+import { UserInterface, UsersServiceInterface } from '../users/interfaces';
 import { SecretServiceInterface } from '../secret/interface/secret.service.interface';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as bcrypt from 'bcrypt';
@@ -16,6 +16,8 @@ import { PersonServiceInterface } from '../persons/interfaces/person.service.int
 import { TokenType, UserType } from 'src/shared/utils/constants';
 import { PhoneServiceInterface, PhoneType } from '../phones';
 import { Jwt } from 'src/shared/interfaces';
+import { InjectConnection } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class AuthService implements AuthServiceInterface {
@@ -29,12 +31,11 @@ export class AuthService implements AuthServiceInterface {
     private readonly companyService: CompanyServiceInterface,
     private readonly personService: PersonServiceInterface,
     private readonly phoneService: PhoneServiceInterface,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async signIn(email: string, password: string): Promise<SignInResponse> {
     this.logger.debug('AuthService.signIn: Called');
-
-    const payload = {} as Jwt;
 
     const user = await this.usersService.findByEmail(email);
     if (!user) {
@@ -46,58 +47,7 @@ export class AuthService implements AuthServiceInterface {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    payload['sub'] = user.id;
-    payload['username'] = user.username;
-
-    if (user.type === UserType.COMPANY) {
-      const company = await this.companyService.findByUserId(user.id);
-      if (!company) {
-        throw new NotFoundException('Company not found');
-      }
-      payload['companyId'] = company.id;
-      payload['profileId'] = company.id;
-      payload['profile'] = company;
-    } else if (user.type === UserType.PERSON) {
-      const person = await this.personService.findByUserId(user.id);
-      if (!person) {
-        throw new NotFoundException('Person not found');
-      }
-      payload['companyId'] = null;
-      payload['profileId'] = person.id;
-      payload['profile'] = person;
-    }
-
-    payload['config'] = {
-      auth2f: false,
-      default_interface: 'LIGHT',
-      default_language: 'pt',
-      default_timezone: 'UTC',
-      master: false,
-    };
-
-    const accessToken = this.jwtService.sign(
-      { ...payload, typ: TokenType.ACCESS },
-      { expiresIn: '1d' }, // TODO: remove expiration time
-    );
-    const refreshToken = this.jwtService.sign(
-      { ...payload, typ: TokenType.REFRESH },
-      { expiresIn: '7d' },
-    );
-    const expiresIn = 3600;
-
-    return {
-      accessToken,
-      refreshToken,
-      expiresIn,
-      user: {
-        id: user.id,
-        username: user.username,
-        profileId: payload.profileId,
-        email: user.email,
-        type: user.type,
-        status: user.status || 'ACTIVE',
-      },
-    };
+    return this.buildSession(user, '1d'); // TODO: remove expiration time
   }
 
   async signUp({
@@ -119,30 +69,25 @@ export class AuthService implements AuthServiceInterface {
 
     const hashedPassword = await this.hashPassword(password);
 
-    const user = await this.usersService.create({
-      type,
-      name,
-      email,
-      username,
-      password: hashedPassword,
+    // A user without its profile cannot sign in yet blocks the email, so all rows commit or none.
+    await this.sequelize.transaction(async (transaction) => {
+      const user = await this.usersService.create(
+        { type, name, email, username, password: hashedPassword },
+        transaction,
+      );
+
+      if (type === UserType.COMPANY) {
+        await this.companyService.create({ cnpj: cnpj!, userId: user.id }, transaction);
+      } else if (type === UserType.PERSON) {
+        await this.personService.create({ cpf: cpf!, userId: user.id }, transaction);
+      }
+
+      if (phone)
+        await this.phoneService.create(
+          { number: phone, userId: user.id, type: PhoneType.WORK, isPrimary: true },
+          transaction,
+        );
     });
-
-    if (type === UserType.COMPANY) {
-      await this.companyService.create({ cnpj: cnpj!, userId: user.id });
-    } else if (type === UserType.PERSON) {
-      await this.personService.create({
-        cpf: cpf!,
-        userId: user.id,
-      });
-    }
-
-    if (phone)
-      await this.phoneService.create({
-        number: phone,
-        userId: user.id,
-        type: PhoneType.WORK,
-        isPrimary: true,
-      });
 
     try {
       await this.mailerService.sendMail({
@@ -227,62 +172,63 @@ export class AuthService implements AuthServiceInterface {
       if (!user) {
         throw new UnauthorizedException('Invalid refresh token');
       }
-      const payload = {} as Jwt;
-      payload['sub'] = user.id;
-      payload['username'] = user.username;
-
-      if (user.type === UserType.COMPANY) {
-        const company = await this.companyService.findByUserId(user.id);
-        if (!company) {
-          throw new NotFoundException('Company not found');
-        }
-        payload['companyId'] = company.id;
-        payload['profileId'] = company.id;
-        payload['profile'] = company;
-      } else if (user.type === UserType.PERSON) {
-        const person = await this.personService.findByUserId(user.id);
-        if (!person) {
-          throw new NotFoundException('Person not found');
-        }
-        payload['companyId'] = null;
-        payload['profileId'] = person.id;
-        payload['profile'] = person;
-      }
-
-      payload['config'] = {
-        auth2f: false,
-        default_interface: 'LIGHT',
-        default_language: 'pt',
-        default_timezone: 'UTC',
-        master: false,
-      };
-
-      const accessToken = this.jwtService.sign(
-        { ...payload, typ: TokenType.ACCESS },
-        { expiresIn: '1h' },
-      );
-      const refreshToken = this.jwtService.sign(
-        { ...payload, typ: TokenType.REFRESH },
-        { expiresIn: '7d' },
-      );
-      const expiresIn = 3600;
-
-      return {
-        accessToken,
-        refreshToken,
-        expiresIn,
-        user: {
-          id: user.id,
-          username: user.username,
-          profileId: payload.profileId,
-          email: user.email,
-          type: user.type,
-          status: user.status || 'ACTIVE',
-        },
-      };
+      return await this.buildSession(user, '1h');
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
+  }
+
+  private async buildSession(
+    user: UserInterface,
+    accessTokenTtl: '1d' | '1h',
+  ): Promise<SignInResponse> {
+    const payload = { sub: user.id, username: user.username } as Jwt;
+
+    if (user.type === UserType.COMPANY) {
+      const company = await this.companyService.findByUserId(user.id);
+      if (!company) {
+        throw new NotFoundException('Company not found');
+      }
+      payload.companyId = company.id;
+      payload.profileId = company.id;
+      payload.profile = company;
+    } else if (user.type === UserType.PERSON) {
+      const person = await this.personService.findByUserId(user.id);
+      if (!person) {
+        throw new NotFoundException('Person not found');
+      }
+      payload.companyId = null;
+      payload.profileId = person.id;
+      payload.profile = person;
+    }
+
+    payload.config = {
+      auth2f: false,
+      default_interface: 'LIGHT',
+      default_language: 'pt',
+      default_timezone: 'UTC',
+      master: false,
+    };
+
+    return {
+      accessToken: this.jwtService.sign(
+        { ...payload, typ: TokenType.ACCESS },
+        { expiresIn: accessTokenTtl },
+      ),
+      refreshToken: this.jwtService.sign(
+        { ...payload, typ: TokenType.REFRESH },
+        { expiresIn: '7d' },
+      ),
+      expiresIn: 3600,
+      user: {
+        id: user.id,
+        username: user.username,
+        profileId: payload.profileId,
+        email: user.email,
+        type: user.type,
+        status: user.status || 'ACTIVE',
+      },
+    };
   }
 
   /**

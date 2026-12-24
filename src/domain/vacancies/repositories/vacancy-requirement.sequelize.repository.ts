@@ -7,7 +7,7 @@ import {
   UpdateVacancyRequirementDto,
   VacancyRequirementFilters,
 } from '../dto/vacancy-requirement.dto';
-import { WhereOptions } from 'sequelize';
+import { WhereOptions, Transaction } from 'sequelize';
 
 @Injectable()
 export class VacancyRequirementSequelizeRepository implements VacancyRequirementRepository {
@@ -34,9 +34,12 @@ export class VacancyRequirementSequelizeRepository implements VacancyRequirement
     return this.model.findByPk(id);
   }
 
-  async bulkCreate(dtos: CreateVacancyRequirementDto[]): Promise<VacancyRequirement[]> {
+  async bulkCreate(
+    dtos: CreateVacancyRequirementDto[],
+    transaction?: Transaction,
+  ): Promise<VacancyRequirement[]> {
     this.logger.debug('BulkCreate: Called');
-    return this.model.bulkCreate(dtos as unknown as VacancyRequirement[]);
+    return this.model.bulkCreate(dtos as unknown as VacancyRequirement[], { transaction });
   }
 
   async create(dto: CreateVacancyRequirementDto): Promise<VacancyRequirement> {

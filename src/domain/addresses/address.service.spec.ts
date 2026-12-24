@@ -33,6 +33,7 @@ describe('AddressService', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      countByFilters: jest.fn(),
     } as jest.Mocked<AddressRepository>;
 
     const module = await Test.createTestingModule({
@@ -43,16 +44,19 @@ describe('AddressService', () => {
   });
 
   describe('findAll', () => {
-    it('wraps the repository result in a paginated envelope and forwards filters', async () => {
+    it('asks for one page and reports the total of all matches', async () => {
       const addresses = [makeAddress(), makeAddress({ id: 'addr-2' })];
       repository.findAll.mockResolvedValue(addresses);
+      repository.countByFilters.mockResolvedValue(12);
+      const filters = { userId: 'user-1', city: 'Sao Paulo' };
 
-      const result = await service.findAll({ userId: 'user-1', city: 'Sao Paulo' });
+      const result = await service.findAll(filters, { page: 2, limit: 5 });
 
-      expect(repository.findAll).toHaveBeenCalledWith({ userId: 'user-1', city: 'Sao Paulo' });
+      expect(repository.findAll).toHaveBeenCalledWith(filters, { page: 2, limit: 5 });
+      expect(repository.countByFilters).toHaveBeenCalledWith(filters);
       expect(result).toEqual({
         data: addresses,
-        meta: { total: 2, currentPage: 1, lastPage: 1, perPage: 2 },
+        meta: { total: 12, currentPage: 2, lastPage: 3, perPage: 5 },
       });
     });
   });

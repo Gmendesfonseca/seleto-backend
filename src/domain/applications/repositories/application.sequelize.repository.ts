@@ -1,3 +1,4 @@
+import { Page, pageWindow } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Application } from '../application.model';
@@ -25,7 +26,7 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
     private readonly model: typeof Application,
   ) {}
 
-  async findAll(filters?: ApplicationFilters): Promise<Application[]> {
+  async findAll(filters?: ApplicationFilters, page?: Page): Promise<Application[]> {
     this.logger.debug('ApplicationSequelizeRepository.findAll: Called');
     const where: WhereOptions<Application> = {};
 
@@ -55,6 +56,11 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
 
     return this.model.findAll({
       where,
+      order: [
+        ['createdAt', 'DESC'],
+        ['id', 'ASC'],
+      ],
+      ...(page && pageWindow(page)),
       include: [
         {
           model: Person,

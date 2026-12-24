@@ -86,13 +86,16 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
         // Assert
         expect(response.status).toBe(200);
         expect(response.body).toEqual(mockApplicationsListResponse);
-        expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-          applicantId: undefined,
-          vacancyId: undefined,
-          status: undefined,
-          dateFrom: undefined,
-          dateTo: undefined,
-        });
+        expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+          {
+            applicantId: undefined,
+            vacancyId: undefined,
+            status: undefined,
+            dateFrom: undefined,
+            dateTo: undefined,
+          },
+          { page: 1, limit: 30 },
+        );
       });
 
       it('should handle query parameters when authenticated', async () => {
@@ -110,13 +113,16 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
 
         // Assert
         expect(response.status).toBe(200);
-        expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-          applicantId,
-          vacancyId,
-          status: 'approved',
-          dateFrom: undefined,
-          dateTo: undefined,
-        });
+        expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+          {
+            applicantId,
+            vacancyId,
+            status: 'approved',
+            dateFrom: undefined,
+            dateTo: undefined,
+          },
+          { page: 1, limit: 30 },
+        );
       });
 
       it('should return 401 when not authenticated', async () => {
@@ -360,7 +366,10 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
         // Assert
         expect(response.status).toBe(200);
         expect(response.body).toEqual(mockApplicationsListResponse);
-        expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId });
+        expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+          { applicantId },
+          { page: 1, limit: 30 },
+        );
       });
 
       it('should return 401 when not authenticated', async () => {
@@ -481,7 +490,10 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
 
       // Assert
       expect(response.status).toBe(200);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId: invalidId });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        { applicantId: invalidId },
+        { page: 1, limit: 30 },
+      );
     });
   });
 });

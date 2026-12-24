@@ -91,13 +91,16 @@ describe('Applications Controller - GET /applications (e2e)', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockApplicationsResponse);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-        applicantId: undefined,
-        vacancyId: undefined,
-        status: undefined,
-        dateFrom: undefined,
-        dateTo: undefined,
-      });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        {
+          applicantId: undefined,
+          vacancyId: undefined,
+          status: undefined,
+          dateFrom: undefined,
+          dateTo: undefined,
+        },
+        { page: 1, limit: 30 },
+      );
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -134,6 +137,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           applicantId,
         }),
+        { page: 1, limit: 30 },
       );
     });
 
@@ -151,6 +155,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           vacancyId,
         }),
+        { page: 1, limit: 30 },
       );
     });
 
@@ -167,6 +172,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect.objectContaining({
           status: 'pending',
         }),
+        { page: 1, limit: 30 },
       );
     });
 
@@ -189,6 +195,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           dateFrom,
           dateTo,
         }),
+        { page: 1, limit: 30 },
       );
     });
 
@@ -206,13 +213,16 @@ describe('Applications Controller - GET /applications (e2e)', () => {
       );
 
       // Assert
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-        applicantId,
-        vacancyId,
-        status: 'approved',
-        dateFrom: '2024-01-01',
-        dateTo: undefined,
-      });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        {
+          applicantId,
+          vacancyId,
+          status: 'approved',
+          dateFrom: '2024-01-01',
+          dateTo: undefined,
+        },
+        { page: 1, limit: 30 },
+      );
     });
   });
 
@@ -328,6 +338,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         expect(response.status).toBe(200);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
           expect.objectContaining({ status }),
+          { page: 1, limit: 30 },
         );
         jest.clearAllMocks();
       }

@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CompanyServiceInterface } from './interfaces/company.service.interface';
 import { CompanyRepository } from './repositories/company.repository.interface';
@@ -15,12 +16,15 @@ export class CompanyService implements CompanyServiceInterface {
 
   constructor(private readonly repository: CompanyRepository) {}
 
-  async create(request: CreateCompanyDto): Promise<CompanyOutputDto> {
+  async create(request: CreateCompanyDto, transaction?: Transaction): Promise<CompanyOutputDto> {
     this.logger.debug('CompanyService.create: Called');
-    const company = await this.repository.create({
-      cnpj: request.cnpj,
-      user_id: request.userId,
-    });
+    const company = await this.repository.create(
+      {
+        cnpj: request.cnpj,
+        user_id: request.userId,
+      },
+      transaction,
+    );
 
     return this.toResponse(company);
   }

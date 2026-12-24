@@ -10,7 +10,7 @@ import {
 } from '../interfaces/user.repository.interface';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
-import { WhereOptions } from 'sequelize';
+import { WhereOptions, Transaction } from 'sequelize';
 
 @Injectable()
 export class UserSequelizeRepository implements UserRepositoryInterface {
@@ -85,7 +85,7 @@ export class UserSequelizeRepository implements UserRepositoryInterface {
     };
   }
 
-  public async create(user: CreateUserDto): Promise<User> {
+  public async create(user: CreateUserDto, transaction?: Transaction): Promise<User> {
     this.logger.debug('UserSequelizeRepository.create: Called');
     // TODO: remove when authentication is implemented
     const newUser = {
@@ -93,7 +93,7 @@ export class UserSequelizeRepository implements UserRepositoryInterface {
       status: 'ACTIVE',
       isVerified: true,
     };
-    return this.model.create(newUser as User);
+    return this.model.create(newUser as User, { transaction });
   }
 
   public async update(id: string, data: UpdateUserDto): Promise<User> {

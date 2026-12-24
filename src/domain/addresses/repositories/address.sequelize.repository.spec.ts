@@ -42,7 +42,10 @@ describe('AddressSequelizeRepository', () => {
     await repository.findAll({ userId: 'user-1', city: 'Rio' });
     await repository.findByUser('user-2');
 
-    expect(model.findAll).toHaveBeenNthCalledWith(1, { where: { userId: 'user-1', city: 'Rio' } });
+    expect(model.findAll).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ where: { userId: 'user-1', city: 'Rio' } }),
+    );
     expect(model.findAll).toHaveBeenNthCalledWith(2, { where: { userId: 'user-2' } });
   });
 });

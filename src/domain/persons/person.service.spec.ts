@@ -86,7 +86,7 @@ describe('PersonService', () => {
       repository.create.mockResolvedValue(mockPerson);
 
       await expect(service.create(dto)).resolves.toBe(mockPerson);
-      expect(repository.create).toHaveBeenCalledWith(dto);
+      expect(repository.create).toHaveBeenCalledWith(dto, undefined);
     });
 
     it('propagates repository errors', async () => {

@@ -18,9 +18,19 @@ ADR 0004 ran two senders side by side behind `NOTIFICATIONS_OWNER`: the BullMQ c
 ## Consequences
 
 - One sender and one dedup table; no ownership flag to keep consistent across deployments.
-- Delivery is still at least once. An SQS outage blocks publishing, and rows are retried on the next poll.
+- Delivery is still at least once. During an SQS outage rows stay unpublished and are retried with the backoff below.
 - Rollback is `git revert` of this change: it restores the processor, the queue, the flag and the BullMQ packages, and the migration's down recreates `processed_events`. The table's rows are not restored; the restored Nest consumer would treat old outbox ids as unseen, so roll back only for events that are not already in SQS.
 - Without the Elixir service running, emails stop; the backend no longer has a fallback sender.
+
+## Failing rows
+
+A row SQS rejects (an oversized message, for example) used to roll back the whole batch and stay at the head of the queue, stopping every later notification. Each row is now published and marked on its own inside the batch transaction:
+
+- A failure increments `attempts`, stores `last_error` and sets `next_attempt_at` to 2s, 4s, 8s and so on, capped at 60s. The other rows of the batch are published and marked as usual.
+- Rows that were never attempted are read before retries, so failing rows cannot fill a batch ahead of new ones.
+- No row is ever parked or dropped: an SQS outage looks like every row failing, and giving up after some number of attempts would lose notifications. A row that can never be sent is retried once a minute and shows up as a growing `attempts` with its `last_error`; removing it is a manual decision.
+- A database error while marking a row still rolls back the batch, which is then sent again. The consumer deduplicates on the outbox id.
+- Retried rows are delivered after later ones, so order is only approximate.
 
 ## Not done
 

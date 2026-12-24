@@ -1,7 +1,14 @@
 import { Injectable, Inject, Logger } from '@nestjs/common';
 import { DashboardServiceInterface } from './interfaces/dashboard.service.interface';
 import { DashboardRepository } from './repositories/dashboard.repository.interface';
-import { DashboardStats, DashboardFilters } from './interfaces/dashboard.interface';
+import {
+  ApplicationStatusCount,
+  DashboardFilters,
+  DashboardStats,
+  MonthlyApplicationCount,
+  RecentApplication,
+  TopVacancy,
+} from './interfaces/dashboard.interface';
 
 @Injectable()
 export class DashboardService implements DashboardServiceInterface {
@@ -34,42 +41,31 @@ export class DashboardService implements DashboardServiceInterface {
     return {
       totalVacancies,
       totalApplications,
-      topVacancies: topVacancies.map((vac) => ({
-        id: vac.id,
-        title: vac.title,
-        companyName: vac.company ? vac.company.user.name : 'Unknown',
-        applicationCount: vac.applications?.length || 0,
-        publishedAt: vac.publicationDate,
-      })),
-      applicationsByStatus: applicationsByStatus.map((stat) => ({
-        status: stat.status,
-        count: stat.count,
-        percentage: stat.percentage,
-      })),
-      monthlyApplications: monthlyApplications.map((monthly) => ({
-        month: monthly.month,
-        year: monthly.year,
-        count: monthly.count,
-      })),
+      topVacancies,
+      applicationsByStatus,
+      monthlyApplications,
     };
   }
 
-  async getRecentApplications(limit?: number, companyId?: string): Promise<any[]> {
+  async getRecentApplications(limit?: number, companyId?: string): Promise<RecentApplication[]> {
     this.logger.debug('DashboardService.getRecentApplications: Called');
     return this.dashboardRepository.getRecentApplications(limit || 10, companyId);
   }
 
-  async getTopVacancies(limit?: number, companyId?: string): Promise<any[]> {
+  async getTopVacancies(limit?: number, companyId?: string): Promise<TopVacancy[]> {
     this.logger.debug('DashboardService.getTopVacancies: Called');
     return this.dashboardRepository.getTopVacancies(limit || 10, companyId);
   }
 
-  async getApplicationsByStatus(companyId?: string): Promise<any[]> {
+  async getApplicationsByStatus(companyId?: string): Promise<ApplicationStatusCount[]> {
     this.logger.debug('DashboardService.getApplicationsByStatus: Called');
     return this.dashboardRepository.getApplicationsByStatus(companyId);
   }
 
-  async getMonthlyApplications(months?: number, companyId?: string): Promise<any[]> {
+  async getMonthlyApplications(
+    months?: number,
+    companyId?: string,
+  ): Promise<MonthlyApplicationCount[]> {
     this.logger.debug('DashboardService.getMonthlyApplications: Called');
     return this.dashboardRepository.getMonthlyApplications(months || 6, companyId);
   }

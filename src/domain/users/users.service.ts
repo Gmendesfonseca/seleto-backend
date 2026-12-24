@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import {
   UsersServiceInterface,
@@ -145,9 +146,9 @@ export class UsersService implements UsersServiceInterface {
     }
   }
 
-  async create(input: any): Promise<UserInterface> {
+  async create(input: any, transaction?: Transaction): Promise<UserInterface> {
     this.logger.debug('UserService.createUser: Called');
-    return this.repository.create(input);
+    return this.repository.create(input, transaction);
   }
 
   async delete(id: string): Promise<void> {

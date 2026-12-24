@@ -32,6 +32,8 @@ describe('AuthService', () => {
   const companyService = { findByUserId: jest.fn(), create: jest.fn() };
   const personService = { findByUserId: jest.fn(), create: jest.fn() };
   const phoneService = { create: jest.fn() };
+  const tx = {};
+  const sequelize = { transaction: jest.fn() };
 
   let service: AuthService;
 
@@ -57,6 +59,7 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+    sequelize.transaction.mockImplementation((work: (t: unknown) => unknown) => work(tx));
     (bcrypt.hash as jest.Mock).mockImplementation(async (value: string) => `hashed:${value}`);
     (bcrypt.compare as jest.Mock).mockImplementation(
       async (value: string, hash: string) => hash === `hashed:${value}`,
@@ -73,6 +76,7 @@ describe('AuthService', () => {
       companyService as unknown as CompanyServiceInterface,
       personService as unknown as PersonServiceInterface,
       phoneService as unknown as PhoneServiceInterface,
+      sequelize as never,
     );
   });
 
@@ -204,21 +208,30 @@ describe('AuthService', () => {
       await service.signUp(personInput);
 
       expect(bcrypt.hash).toHaveBeenCalledWith('test-password', 12);
-      expect(usersService.create).toHaveBeenCalledWith({
-        type: 'PERSON',
-        name: 'Jane Doe',
-        email: 'jane@example.com',
-        username: 'jane',
-        password: 'hashed:test-password',
-      });
-      expect(personService.create).toHaveBeenCalledWith({ cpf: '12345678901', userId: 'user-1' });
+      expect(usersService.create).toHaveBeenCalledWith(
+        {
+          type: 'PERSON',
+          name: 'Jane Doe',
+          email: 'jane@example.com',
+          username: 'jane',
+          password: 'hashed:test-password',
+        },
+        tx,
+      );
+      expect(personService.create).toHaveBeenCalledWith(
+        { cpf: '12345678901', userId: 'user-1' },
+        tx,
+      );
       expect(companyService.create).not.toHaveBeenCalled();
-      expect(phoneService.create).toHaveBeenCalledWith({
-        number: '+5511999999999',
-        userId: 'user-1',
-        type: PhoneType.WORK,
-        isPrimary: true,
-      });
+      expect(phoneService.create).toHaveBeenCalledWith(
+        {
+          number: '+5511999999999',
+          userId: 'user-1',
+          type: PhoneType.WORK,
+          isPrimary: true,
+        },
+        tx,
+      );
       expect(mailerService.sendMail).toHaveBeenCalledWith({
         to: 'jane@example.com',
         subject: 'Bem vindo ao Seleto!',
@@ -235,10 +248,13 @@ describe('AuthService', () => {
         cnpj: '12345678000199',
       });
 
-      expect(companyService.create).toHaveBeenCalledWith({
-        cnpj: '12345678000199',
-        userId: 'user-1',
-      });
+      expect(companyService.create).toHaveBeenCalledWith(
+        {
+          cnpj: '12345678000199',
+          userId: 'user-1',
+        },
+        tx,
+      );
       expect(personService.create).not.toHaveBeenCalled();
     });
 
@@ -265,6 +281,20 @@ describe('AuthService', () => {
       await expect(service.signUp(personInput)).resolves.toBeUndefined();
 
       expect(personService.create).toHaveBeenCalled();
+    });
+
+    it('fails the transaction, and sends no email, when the profile cannot be created', async () => {
+      let outcome: Promise<unknown> | undefined;
+      sequelize.transaction.mockImplementation((work: (t: unknown) => Promise<unknown>) => {
+        outcome = work(tx);
+        return outcome;
+      });
+      personService.create.mockRejectedValue(new Error('duplicate cpf'));
+
+      await expect(service.signUp(personInput)).rejects.toThrow('duplicate cpf');
+
+      await expect(outcome).rejects.toThrow('duplicate cpf');
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
   });
 

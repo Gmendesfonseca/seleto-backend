@@ -95,7 +95,10 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockApplicantApplicationsResponse);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        { applicantId },
+        { page: 1, limit: 30 },
+      );
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -140,9 +143,12 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
 
       // Assert
       expect(response.status).toBe(200);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-        applicantId: invalidApplicantId,
-      });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        {
+          applicantId: invalidApplicantId,
+        },
+        { page: 1, limit: 30 },
+      );
     });
 
     it('should require applicantId parameter', async () => {
@@ -171,7 +177,10 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
 
       // Assert
       expect(response.status).toBe(200);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        { applicantId },
+        { page: 1, limit: 30 },
+      );
     });
 
     it('should work with company user', async () => {
@@ -187,7 +196,10 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
 
       // Assert
       expect(response.status).toBe(200);
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        { applicantId },
+        { page: 1, limit: 30 },
+      );
     });
   });
 
@@ -310,7 +322,10 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
           testUser,
         );
         expect(response.status).toBe(200);
-        expect(mockApplicationService.findAll).toHaveBeenCalledWith({ applicantId: id });
+        expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+          { applicantId: id },
+          { page: 1, limit: 30 },
+        );
         jest.clearAllMocks();
       }
     });
@@ -326,9 +341,12 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       await authHelper.authenticatedGet(`/applicants/${applicantId}/applications`, testUser);
 
       // Assert
-      expect(mockApplicationService.findAll).toHaveBeenCalledWith({
-        applicantId,
-      });
+      expect(mockApplicationService.findAll).toHaveBeenCalledWith(
+        {
+          applicantId,
+        },
+        { page: 1, limit: 30 },
+      );
       expect(mockApplicationService.findAll).toHaveBeenCalledTimes(1);
     });
 

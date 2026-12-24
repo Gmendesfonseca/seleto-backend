@@ -48,7 +48,7 @@ describe('Vacancy applications and stats (e2e)', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(page);
-    expect(service.list).toHaveBeenCalledWith(vacancyId, companyId);
+    expect(service.list).toHaveBeenCalledWith(vacancyId, companyId, { page: 1, limit: 30 });
   });
 
   it('GET /vacancies/:id/stats answers the totals', async () => {

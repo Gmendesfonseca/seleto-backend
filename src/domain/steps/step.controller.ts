@@ -1,3 +1,4 @@
+import { ApiPagination, Page, RequestedPage } from 'src/shared/middleware/pagination/pagination';
 import {
   Controller,
   Get,
@@ -23,9 +24,10 @@ export class StepController {
   constructor(private readonly service: StepService) {}
 
   @Get()
-  async index(@Query() filters: StepQueryDto) {
+  @ApiPagination()
+  async index(@Query() filters: StepQueryDto, @RequestedPage() page: Page) {
     this.logger.debug('Index: Called', { filters });
-    return this.service.findAll(filters);
+    return this.service.findAll(filters, page);
   }
 
   @Get(':id')

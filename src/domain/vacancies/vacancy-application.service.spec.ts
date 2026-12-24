@@ -23,8 +23,9 @@ describe('VacancyApplicationService', () => {
   it('lists the applications of a vacancy owned by the company', async () => {
     vacancies.findCompanyId.mockResolvedValue(companyId);
 
-    await expect(service.list(vacancyId, companyId)).resolves.toBe(page);
-    expect(applications.findAll).toHaveBeenCalledWith({ vacancyId });
+    const requested = { page: 2, limit: 5 };
+    await expect(service.list(vacancyId, companyId, requested)).resolves.toBe(page);
+    expect(applications.findAll).toHaveBeenCalledWith({ vacancyId }, requested);
   });
 
   it('counts the applications for the stats', async () => {

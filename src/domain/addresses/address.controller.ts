@@ -1,3 +1,4 @@
+import { ApiPagination, Page, RequestedPage } from 'src/shared/middleware/pagination/pagination';
 import {
   Controller,
   Get,
@@ -22,7 +23,9 @@ export class AddressController {
   constructor(private readonly service: AddressServiceInterface) {}
 
   @Get()
+  @ApiPagination()
   async index(
+    @RequestedPage() page: Page,
     @Query('userId') userId?: string,
     @Query('city') city?: string,
     @Query('state') state?: string,
@@ -36,7 +39,7 @@ export class AddressController {
       country,
       isPrimary,
     });
-    return this.service.findAll({ userId, city, state, country, isPrimary });
+    return this.service.findAll({ userId, city, state, country, isPrimary }, page);
   }
 
   @Get(':id')

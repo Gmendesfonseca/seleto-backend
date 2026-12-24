@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { UserInterface } from './user.interface';
 
 export interface ActivateInput {
@@ -55,7 +56,7 @@ export abstract class UsersServiceInterface {
     email: string;
     password: string;
   }): Promise<UserInterface | null>;
-  abstract create(input: CreateUserInput): Promise<UserInterface>;
+  abstract create(input: CreateUserInput, transaction?: Transaction): Promise<UserInterface>;
   abstract activate(input: ActivateInput): Promise<void>;
   abstract updateUsername(input: UpdateUsernameInput): Promise<void>;
   abstract update(id: string, input: UpdateUserInput): Promise<UserInterface>;

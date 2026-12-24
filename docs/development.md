@@ -12,8 +12,6 @@ npm run migrate
 npm run start:dev
 ```
 
-The dev `compose.yaml` has no MongoDB: nothing in `src/` or `test/` uses it.
-
 `.env.example` enables the outbox relay, which needs `SQS_QUEUE_URL` and an SQS endpoint. Without an SQS emulator, set `OUTBOX_RELAY_ENABLED=false`; status changes still write their `outbox_events` row, but nothing is published and no email is sent. The full path (relay, SQS, the notifications service, Mailpit, Jaeger) runs in the [reviewer demo](../README.md#run-it).
 
 ## Match scoring engine

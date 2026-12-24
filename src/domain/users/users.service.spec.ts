@@ -264,7 +264,7 @@ describe('UsersService', () => {
       repository.create.mockResolvedValue(mockUser);
 
       await expect(service.create(input)).resolves.toBe(mockUser);
-      expect(repository.create).toHaveBeenCalledWith(input);
+      expect(repository.create).toHaveBeenCalledWith(input, undefined);
     });
 
     it('delete removes the user by id', async () => {

@@ -1,8 +1,9 @@
+import { Transaction } from 'sequelize';
 import { Phone, PhoneFilters } from './phone.interface';
 import { CreatePhoneDto, UpdatePhoneDto } from '../dto/phone.dto';
 
 export abstract class PhoneServiceInterface {
-  abstract create(createPhoneDto: CreatePhoneDto): Promise<Phone>;
+  abstract create(createPhoneDto: CreatePhoneDto, transaction?: Transaction): Promise<Phone>;
   abstract findAll(filters?: PhoneFilters): Promise<Phone[]>;
   abstract findOne(id: string): Promise<Phone | null>;
   abstract update(id: string, updatePhoneDto: UpdatePhoneDto): Promise<Phone>;

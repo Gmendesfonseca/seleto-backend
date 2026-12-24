@@ -88,12 +88,6 @@ import { VacancyCompetenceRequirementSequelizeRepository } from './repositories/
       useClass: VacancyApplicationService,
     },
   ],
-  exports: [
-    {
-      provide: VacancyServiceInterface,
-      useClass: VacancyService,
-    },
-    SequelizeModule,
-  ],
+  exports: [VacancyServiceInterface, SequelizeModule],
 })
 export class VacancyModule {}

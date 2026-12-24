@@ -1,3 +1,4 @@
+import { ApiPagination, Page, RequestedPage } from 'src/shared/middleware/pagination/pagination';
 import {
   Controller,
   Get,
@@ -28,18 +29,20 @@ export class VacancyController {
   constructor(private readonly service: VacancyServiceInterface) {}
 
   @Get()
-  async index(@Query() dto: VacancyQueryDto, @Req() req: Request) {
+  @ApiPagination()
+  async index(@Query() dto: VacancyQueryDto, @Req() req: Request, @RequestedPage() page: Page) {
     this.logger.debug('Index: Called', { dto });
     if (req.auth?.companyId) {
-      return this.service.findAll({ ...dto, companyId: req.auth.companyId });
+      return this.service.findAll({ ...dto, companyId: req.auth.companyId }, page);
     }
-    return this.service.findAll({ ...dto, status: VacancyStatus.PUBLISHED });
+    return this.service.findAll({ ...dto, status: VacancyStatus.PUBLISHED }, page);
   }
 
   @Get('published')
-  async findPublished() {
+  @ApiPagination()
+  async findPublished(@RequestedPage() page: Page) {
     this.logger.debug('FindPublished: Called');
-    return this.service.findPublished();
+    return this.service.findPublished(page);
   }
 
   // Companies read only their own vacancies; persons read published ones so they can apply.

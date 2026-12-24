@@ -1,3 +1,4 @@
+import { FIRST_PAGE, Page, toPaginatedList } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { AddressServiceInterface } from './interfaces/address.service.interface';
 import { AddressRepository } from './repositories/address.repository.interface';
@@ -19,13 +20,16 @@ export class AddressService implements AddressServiceInterface {
     return this.addressRepository.create(createAddressDto);
   }
 
-  async findAll(filters?: AddressFilters): Promise<PaginatedList<Address>> {
+  async findAll(
+    filters?: AddressFilters,
+    page: Page = FIRST_PAGE,
+  ): Promise<PaginatedList<Address>> {
     this.logger.debug('AddressService.findAll: Called');
-    const models = await this.addressRepository.findAll(filters);
-    return {
-      data: models,
-      meta: { total: models.length, currentPage: 1, lastPage: 1, perPage: models.length },
-    };
+    const [models, total] = await Promise.all([
+      this.addressRepository.findAll(filters, page),
+      this.addressRepository.countByFilters(filters),
+    ]);
+    return toPaginatedList(models, total, page);
   }
 
   async findOne(id: string): Promise<Address | null> {

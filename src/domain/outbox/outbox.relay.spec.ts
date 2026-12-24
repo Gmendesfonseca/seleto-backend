@@ -1,8 +1,10 @@
+import { Op } from 'sequelize';
 import { OutboxRelay } from './outbox.relay';
 
 describe('OutboxRelay.relayBatch', () => {
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
-  const makeRow = (id: string, traceparent: string | null = null) => ({
+  const makeRow = (id: string, traceparent: string | null = null, attempts = 0) => ({
+    attempts,
     id,
     eventType: 'application.step_changed',
     payload: { applicationId: `app-${id}` },
@@ -34,7 +36,10 @@ describe('OutboxRelay.relayBatch', () => {
 
     expect(model.findAll).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { publishedAt: null },
+        where: {
+          publishedAt: null,
+          [Op.or]: [{ nextAttemptAt: null }, { nextAttemptAt: { [Op.lte]: expect.any(Date) } }],
+        },
         lock: 'UPDATE',
         skipLocked: true,
         transaction,
@@ -53,13 +58,44 @@ describe('OutboxRelay.relayBatch', () => {
     }
   });
 
-  it('leaves the row unpublished when SQS rejects the message', async () => {
-    const row = makeRow('1');
+  it('publishes the rows behind a failing one and records the failure on it', async () => {
+    const poison = makeRow('1');
+    const healthy = makeRow('2');
+    model.findAll.mockResolvedValue([poison, healthy]);
+    publisher.publish.mockImplementation(async ({ outboxId }: { outboxId: string }) => {
+      if (outboxId === '1') throw new Error('message too large');
+    });
+
+    await expect(relay.relayBatch()).resolves.toBe(1);
+
+    expect(healthy.update).toHaveBeenCalledWith({ publishedAt: expect.any(Date) }, { transaction });
+    expect(poison.update).toHaveBeenCalledWith(
+      { attempts: 1, lastError: 'message too large', nextAttemptAt: expect.any(Date) },
+      { transaction },
+    );
+  });
+
+  it.each([
+    [0, 2_000],
+    [3, 16_000],
+    [40, 60_000],
+  ])('backs off after %i earlier attempts, never giving up', async (attempts, delayMs) => {
+    jest.useFakeTimers({ now: new Date('2030-01-01T00:00:00Z') });
+    const row = makeRow('1', null, attempts);
     model.findAll.mockResolvedValue([row]);
     publisher.publish.mockRejectedValue(new Error('sqs down'));
 
-    await expect(relay.relayBatch()).rejects.toThrow('sqs down');
-    expect(row.update).not.toHaveBeenCalled();
+    await relay.relayBatch();
+
+    expect(row.update).toHaveBeenCalledWith(
+      {
+        attempts: attempts + 1,
+        lastError: 'sqs down',
+        nextAttemptAt: new Date(Date.now() + delayMs),
+      },
+      { transaction },
+    );
+    jest.useRealTimers();
   });
 
   it('marks a row published only after SQS accepted it', async () => {

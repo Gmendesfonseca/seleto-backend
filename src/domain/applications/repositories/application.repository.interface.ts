@@ -1,3 +1,4 @@
+import { Page } from 'src/shared/middleware/pagination/pagination';
 import { Transaction } from 'sequelize';
 import { CreateApplicationDto } from '../dto/create.dto';
 import { UpdateApplicationDto } from '../dto/update.dto';
@@ -13,7 +14,7 @@ export interface NotificationContact {
 
 export abstract class ApplicationRepository {
   abstract findOne(id: string): Promise<Application | null>;
-  abstract findAll(filters?: ApplicationFilters): Promise<Application[]>;
+  abstract findAll(filters?: ApplicationFilters, page?: Page): Promise<Application[]>;
   abstract create(createApplicationDto: CreateApplicationDto): Promise<Application>;
   abstract update(
     id: string,

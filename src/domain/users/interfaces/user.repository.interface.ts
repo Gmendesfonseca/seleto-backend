@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { User } from '../user.model';
 
 type FindAllDto = {
@@ -34,7 +35,7 @@ type UsersDto = { users: User[]; total: number };
 export abstract class UserRepositoryInterface {
   abstract findOne(data: FindOneDto): Promise<UserDto>;
   abstract findAll(data?: FindAllDto): Promise<UsersDto>;
-  abstract create(input: CreateDto): Promise<User>;
+  abstract create(input: CreateDto, transaction?: Transaction): Promise<User>;
   abstract update(id: string, data: UpdateDto): Promise<User>;
   abstract delete(id: string): Promise<void>;
 }
