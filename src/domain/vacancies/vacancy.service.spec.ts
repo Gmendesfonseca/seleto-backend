@@ -34,6 +34,7 @@ describe('VacancyService tenant scoping', () => {
       {} as never,
       stepRepository as never,
       matching as never,
+      {} as never,
     );
   });
 
@@ -125,5 +126,53 @@ describe('VacancyService tenant scoping', () => {
       expect(repository.delete).not.toHaveBeenCalled();
       expect(stepRepository.update).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('VacancyService.create', () => {
+  const tx = {};
+  const dto = { title: 't', benefits: ['b'], steps: ['s-1'] } as never;
+
+  function build(stepFailure?: Error) {
+    let outcome: Promise<unknown> | undefined;
+    const sequelize = {
+      transaction: (work: (t: unknown) => Promise<unknown>) => (outcome = work(tx)),
+    };
+    const repository = { create: jest.fn().mockResolvedValue({ id: 'v-1' }) };
+    const children = () => ({ bulkCreate: jest.fn().mockResolvedValue([]) });
+    const [benefits, requirements, responsibilities, steps] = [
+      children(),
+      children(),
+      children(),
+      children(),
+    ];
+    if (stepFailure) steps.bulkCreate.mockRejectedValue(stepFailure);
+    const service = new VacancyService(
+      repository as never,
+      benefits as never,
+      requirements as never,
+      responsibilities as never,
+      steps as never,
+      {} as never,
+      sequelize as never,
+    );
+    const writes = [benefits, requirements, responsibilities, steps].map((r) => r.bulkCreate);
+    return { service, repository, writes, outcome: () => outcome };
+  }
+
+  it('writes the vacancy and every child in one transaction', async () => {
+    const { service, repository, writes } = build();
+
+    await service.create(dto);
+
+    expect(repository.create).toHaveBeenCalledWith(expect.anything(), tx);
+    for (const write of writes) expect(write).toHaveBeenCalledWith(expect.anything(), tx);
+  });
+
+  it('fails the whole transaction when a child cannot be written', async () => {
+    const { service, outcome } = build(new Error('unknown step'));
+
+    await expect(service.create(dto)).rejects.toThrow('unknown step');
+    await expect(outcome()).rejects.toThrow('unknown step');
   });
 });

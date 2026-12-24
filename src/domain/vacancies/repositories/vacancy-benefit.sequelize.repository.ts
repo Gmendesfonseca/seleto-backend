@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize/dist/common/sequelize.decorators';
 import { VacancyBenefitRepository } from '../interfaces/vacancy-benefit.repository.interface';
@@ -39,9 +40,12 @@ export class VacancyBenefitSequelizeRepository implements VacancyBenefitReposito
     return this.model.create(dto as unknown as VacancyBenefit);
   }
 
-  async bulkCreate(dtos: CreateVacancyBenefitDto[]): Promise<VacancyBenefit[]> {
+  async bulkCreate(
+    dtos: CreateVacancyBenefitDto[],
+    transaction?: Transaction,
+  ): Promise<VacancyBenefit[]> {
     this.logger.debug('BulkInsert: Called');
-    return this.model.bulkCreate(dtos as unknown as VacancyBenefit[]);
+    return this.model.bulkCreate(dtos as unknown as VacancyBenefit[], { transaction });
   }
 
   async update(id: string, dto: UpdateVacancyBenefitDto): Promise<VacancyBenefit> {

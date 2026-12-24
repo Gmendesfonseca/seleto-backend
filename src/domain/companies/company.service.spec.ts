@@ -58,10 +58,13 @@ describe('CompanyService', () => {
 
       const result = await service.create(request);
 
-      expect(repository.create).toHaveBeenCalledWith({
-        cnpj: mockCompany.cnpj,
-        user_id: mockCompany.user_id,
-      });
+      expect(repository.create).toHaveBeenCalledWith(
+        {
+          cnpj: mockCompany.cnpj,
+          user_id: mockCompany.user_id,
+        },
+        undefined,
+      );
       expect(result).toEqual(mockCompanyOutput);
     });
 

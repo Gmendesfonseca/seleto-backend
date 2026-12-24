@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize/dist/common/sequelize.decorators';
 import { VacancyStepRepository } from '../interfaces/vacancy-step.repository.interface';
@@ -44,9 +45,12 @@ export class VacancyStepSequelizeRepository implements VacancyStepRepository {
     return this.model.create(dto as unknown as VacancyStep);
   }
 
-  async bulkCreate(dtos: CreateVacancyStepDto[]): Promise<VacancyStep[]> {
+  async bulkCreate(
+    dtos: CreateVacancyStepDto[],
+    transaction?: Transaction,
+  ): Promise<VacancyStep[]> {
     this.logger.debug('BulkInsert: Called');
-    return this.model.bulkCreate(dtos as unknown as VacancyStep[]);
+    return this.model.bulkCreate(dtos as unknown as VacancyStep[], { transaction });
   }
 
   async update(id: string, dto: UpdateVacancyStepDto): Promise<VacancyStep> {

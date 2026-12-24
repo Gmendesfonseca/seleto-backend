@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { VacancyFilters } from './vacancy.interface';
 import { CreateVacancyDto, UpdateVacancyDto } from '../dto/vacancy.dto';
 import { Vacancy } from '../vacancy.model';
@@ -5,6 +6,7 @@ import { Vacancy } from '../vacancy.model';
 export abstract class VacancyRepository {
   abstract create(
     dto: Omit<CreateVacancyDto, 'benefits' | 'responsibilities' | 'requirements' | 'steps'>,
+    transaction?: Transaction,
   ): Promise<Vacancy>;
   abstract findAll(filters?: VacancyFilters): Promise<Vacancy[]>;
   abstract findOne(id: string): Promise<Vacancy | null>;

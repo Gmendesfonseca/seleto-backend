@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Company } from '../company.model';
 import { CompanyRepository } from './company.repository.interface';
-import { Op, WhereOptions } from 'sequelize';
+import { Op, WhereOptions, Transaction } from 'sequelize';
 import { PaginatedList, PaginationParams, SearchParams } from 'src/shared/interfaces';
 
 @Injectable()
@@ -14,9 +14,12 @@ export class CompanySequelizeRepository implements CompanyRepository {
     private readonly model: typeof Company,
   ) {}
 
-  async create(company: Omit<Company, 'id' | 'createdAt' | 'updatedAt'>): Promise<Company> {
+  async create(
+    company: Omit<Company, 'id' | 'createdAt' | 'updatedAt'>,
+    transaction?: Transaction,
+  ): Promise<Company> {
     this.logger.debug('Create: Called');
-    return this.model.create(company as Company);
+    return this.model.create(company as Company, { transaction });
   }
 
   async findById(id: string): Promise<Company | null> {

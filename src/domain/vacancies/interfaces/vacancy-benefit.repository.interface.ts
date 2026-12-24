@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import {
   CreateVacancyBenefitDto,
   UpdateVacancyBenefitDto,
@@ -6,7 +7,10 @@ import {
 import { VacancyBenefit } from '../vacancy-benefit.model';
 
 export abstract class VacancyBenefitRepository {
-  abstract bulkCreate(dtos: CreateVacancyBenefitDto[]): Promise<VacancyBenefit[]>;
+  abstract bulkCreate(
+    dtos: CreateVacancyBenefitDto[],
+    transaction?: Transaction,
+  ): Promise<VacancyBenefit[]>;
   abstract create(dto: CreateVacancyBenefitDto): Promise<VacancyBenefit>;
   abstract findAll(filters?: VacancyBenefitFilters): Promise<VacancyBenefit[]>;
   abstract findOne(id: string): Promise<VacancyBenefit | null>;

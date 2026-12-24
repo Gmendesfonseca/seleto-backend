@@ -20,6 +20,8 @@ import {
 import { VacancyStep } from './vacancy-step.model';
 import { DateTime } from 'luxon';
 import { assertVacancyBelongsTo } from './vacancy-ownership';
+import { InjectConnection } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class VacancyService implements VacancyServiceInterface {
@@ -32,6 +34,7 @@ export class VacancyService implements VacancyServiceInterface {
     private readonly responsibilityRepository: VacancyResponsibilityRepository,
     private readonly stepRepository: VacancyStepRepository,
     private readonly matchingService: MatchingService,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async findOne(id: string, companyId: string | null): Promise<Vacancy | null> {
@@ -67,24 +70,31 @@ export class VacancyService implements VacancyServiceInterface {
   }: CreateVacancyDto): Promise<CreateVacancyResult> {
     this.logger.debug('VacancyService.create: Called');
 
-    const model = await this.repository.create(dto);
+    // A vacancy without its benefits or steps must never be visible: all rows commit or none.
+    const { model, benefitModels, responsibilityModels, requirementModels, stepModels } =
+      await this.sequelize.transaction(async (transaction) => {
+        const model = await this.repository.create(dto, transaction);
 
-    const benefitModels = await this.benefitRepository.bulkCreate(
-      benefits?.map((benefit) => ({ benefit, vacancyId: model.id })) || [],
-    );
-    const responsibilityModels = await this.responsibilityRepository.bulkCreate(
-      responsibilities?.map((responsibility) => ({ responsibility, vacancyId: model.id })) || [],
-    );
-    const requirementModels = await this.requirementRepository.bulkCreate(
-      requirements?.map((requirement) => ({ requirement, vacancyId: model.id })) || [],
-    );
-    const stepModels = await this.stepRepository.bulkCreate(
-      steps?.map((step, index) => ({
-        stepId: step,
-        vacancyId: model.id,
-        order: index,
-      })) || [],
-    );
+        const benefitModels = await this.benefitRepository.bulkCreate(
+          benefits?.map((benefit) => ({ benefit, vacancyId: model.id })) || [],
+          transaction,
+        );
+        const responsibilityModels = await this.responsibilityRepository.bulkCreate(
+          responsibilities?.map((responsibility) => ({ responsibility, vacancyId: model.id })) ||
+            [],
+          transaction,
+        );
+        const requirementModels = await this.requirementRepository.bulkCreate(
+          requirements?.map((requirement) => ({ requirement, vacancyId: model.id })) || [],
+          transaction,
+        );
+        const stepModels = await this.stepRepository.bulkCreate(
+          steps?.map((step, index) => ({ stepId: step, vacancyId: model.id, order: index })) || [],
+          transaction,
+        );
+
+        return { model, benefitModels, responsibilityModels, requirementModels, stepModels };
+      });
 
     return {
       company_id: model.company_id,

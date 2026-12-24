@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { PersonFilters } from './person.interface';
 import { CreatePersonDto, UpdatePersonDto } from '../dto/person.dto';
 import { CandidateVacancyMatch } from '../../matching/interfaces/candidate-vacancy-match.interface';
@@ -10,7 +11,7 @@ export abstract class PersonServiceInterface {
   abstract findAll(filters?: PersonFilters): Promise<Person[]>;
   abstract findOne(id: string): Promise<Person | null>;
   abstract findByUserId(userId: string): Promise<Person | null>;
-  abstract create(createPersonDto: CreatePersonDto): Promise<Person>;
+  abstract create(createPersonDto: CreatePersonDto, transaction?: Transaction): Promise<Person>;
   abstract update(id: string, updatePersonDto: UpdatePersonDto): Promise<Person>;
   abstract remove(id: string): Promise<void>;
   abstract addCompetence(

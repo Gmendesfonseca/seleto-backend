@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import {
   ConflictException,
   Injectable,
@@ -31,9 +32,9 @@ export class PersonService implements PersonServiceInterface {
     private readonly matchingService: MatchingService,
   ) {}
 
-  async create(createPersonDto: CreatePersonDto): Promise<Person> {
+  async create(createPersonDto: CreatePersonDto, transaction?: Transaction): Promise<Person> {
     this.logger.debug('PersonService.create: Called');
-    return this.repository.create(createPersonDto);
+    return this.repository.create(createPersonDto, transaction);
   }
 
   async findAll(filters?: PersonFilters): Promise<Person[]> {

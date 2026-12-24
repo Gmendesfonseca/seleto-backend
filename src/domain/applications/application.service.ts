@@ -55,7 +55,7 @@ export class ApplicationService implements ApplicationServiceInterface {
     this.logger.debug('ApplicationService.create: Called');
     const application = await this.repository.create(createApplicationDto);
 
-    // Calculate candidate-vacancy match asynchronously
+    // A failed score must not undo the application; the next recompute fills it in.
     await this.matchingService
       .calculateMatch(createApplicationDto.applicantId, createApplicationDto.vacancyId)
       .catch((error) => {

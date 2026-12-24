@@ -4,7 +4,7 @@ import { Phone as PhoneModel } from '../phone.model';
 import { PhoneRepository } from './phone.repository.interface';
 import { Phone, PhoneFilters } from '../interfaces/phone.interface';
 import { CreatePhoneDto, UpdatePhoneDto } from '../dto/phone.dto';
-import { WhereOptions } from 'sequelize';
+import { WhereOptions, Transaction } from 'sequelize';
 
 @Injectable()
 export class PhoneSequelizeRepository implements PhoneRepository {
@@ -15,14 +15,17 @@ export class PhoneSequelizeRepository implements PhoneRepository {
     private readonly model: typeof PhoneModel,
   ) {}
 
-  async create(createPhoneDto: CreatePhoneDto): Promise<Phone> {
+  async create(createPhoneDto: CreatePhoneDto, transaction?: Transaction): Promise<Phone> {
     this.logger.debug('PhoneSequelizeRepository.create: Called');
-    const phone = await this.model.create({
-      userId: createPhoneDto.userId,
-      number: createPhoneDto.number,
-      type: createPhoneDto.type,
-      isPrimary: createPhoneDto.isPrimary || false,
-    } as PhoneModel);
+    const phone = await this.model.create(
+      {
+        userId: createPhoneDto.userId,
+        number: createPhoneDto.number,
+        type: createPhoneDto.type,
+        isPrimary: createPhoneDto.isPrimary || false,
+      } as PhoneModel,
+      { transaction },
+    );
 
     return this.toInterface(phone);
   }

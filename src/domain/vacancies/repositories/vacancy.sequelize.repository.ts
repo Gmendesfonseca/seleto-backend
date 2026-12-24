@@ -6,7 +6,7 @@ import { CreateVacancyDto, UpdateVacancyDto } from '../dto/vacancy.dto';
 import { VacancyFilters } from '../interfaces/vacancy.interface';
 import { Company } from '../../companies/company.model';
 import { Application } from '../../applications/application.model';
-import { Op, WhereOptions } from 'sequelize';
+import { Op, WhereOptions, Transaction } from 'sequelize';
 import { VacancyResponsibility } from '../vacancy-responsibility.model';
 import { VacancyBenefit } from '../vacancy-benefit.model';
 import { VacancyRequirement } from '../vacancy-requirement.model';
@@ -24,7 +24,7 @@ export class VacancySequelizeRepository implements VacancyRepository {
     private readonly model: typeof Vacancy,
   ) {}
 
-  async create(createVacancyDto: CreateVacancyDto): Promise<Vacancy> {
+  async create(createVacancyDto: CreateVacancyDto, transaction?: Transaction): Promise<Vacancy> {
     this.logger.debug('VacancySequelizeRepository.create: Called');
 
     const vacancyData = {
@@ -43,7 +43,7 @@ export class VacancySequelizeRepository implements VacancyRepository {
       expiration_date: createVacancyDto.expirationDate,
     } as unknown as Vacancy;
 
-    return this.model.create(vacancyData);
+    return this.model.create(vacancyData, { transaction });
   }
 
   async findAll(filters?: VacancyFilters): Promise<Vacancy[]> {

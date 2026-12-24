@@ -16,6 +16,8 @@ import { PersonServiceInterface } from '../persons/interfaces/person.service.int
 import { TokenType, UserType } from 'src/shared/utils/constants';
 import { PhoneServiceInterface, PhoneType } from '../phones';
 import { Jwt } from 'src/shared/interfaces';
+import { InjectConnection } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
 
 @Injectable()
 export class AuthService implements AuthServiceInterface {
@@ -29,6 +31,7 @@ export class AuthService implements AuthServiceInterface {
     private readonly companyService: CompanyServiceInterface,
     private readonly personService: PersonServiceInterface,
     private readonly phoneService: PhoneServiceInterface,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async signIn(email: string, password: string): Promise<SignInResponse> {
@@ -119,30 +122,25 @@ export class AuthService implements AuthServiceInterface {
 
     const hashedPassword = await this.hashPassword(password);
 
-    const user = await this.usersService.create({
-      type,
-      name,
-      email,
-      username,
-      password: hashedPassword,
+    // A user without its profile cannot sign in yet blocks the email, so all rows commit or none.
+    await this.sequelize.transaction(async (transaction) => {
+      const user = await this.usersService.create(
+        { type, name, email, username, password: hashedPassword },
+        transaction,
+      );
+
+      if (type === UserType.COMPANY) {
+        await this.companyService.create({ cnpj: cnpj!, userId: user.id }, transaction);
+      } else if (type === UserType.PERSON) {
+        await this.personService.create({ cpf: cpf!, userId: user.id }, transaction);
+      }
+
+      if (phone)
+        await this.phoneService.create(
+          { number: phone, userId: user.id, type: PhoneType.WORK, isPrimary: true },
+          transaction,
+        );
     });
-
-    if (type === UserType.COMPANY) {
-      await this.companyService.create({ cnpj: cnpj!, userId: user.id });
-    } else if (type === UserType.PERSON) {
-      await this.personService.create({
-        cpf: cpf!,
-        userId: user.id,
-      });
-    }
-
-    if (phone)
-      await this.phoneService.create({
-        number: phone,
-        userId: user.id,
-        type: PhoneType.WORK,
-        isPrimary: true,
-      });
 
     try {
       await this.mailerService.sendMail({

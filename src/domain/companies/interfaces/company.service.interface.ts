@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import {
   CompaniesOutputDto,
   CompanyOutputDto,
@@ -13,7 +14,7 @@ export abstract class CompanyServiceInterface {
     pagination: PaginationParams,
     search?: SearchParams,
   ): Promise<CompaniesOutputDto>;
-  abstract create(request: CreateCompanyDto): Promise<CompanyOutputDto>;
+  abstract create(request: CreateCompanyDto, transaction?: Transaction): Promise<CompanyOutputDto>;
   abstract update(companyId: string, request: UpdateCompanyDto): Promise<CompanyOutputDto>;
   abstract delete(companyId: string): Promise<void>;
   abstract count(companyId: string): Promise<number>;

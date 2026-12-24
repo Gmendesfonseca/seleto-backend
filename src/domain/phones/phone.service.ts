@@ -1,3 +1,4 @@
+import { Transaction } from 'sequelize';
 import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { PhoneServiceInterface } from './interfaces/phone.service.interface';
 import { PhoneRepository } from './repositories/phone.repository.interface';
@@ -13,9 +14,9 @@ export class PhoneService implements PhoneServiceInterface {
     private readonly phoneRepository: PhoneRepository,
   ) {}
 
-  async create(createPhoneDto: CreatePhoneDto): Promise<Phone> {
+  async create(createPhoneDto: CreatePhoneDto, transaction?: Transaction): Promise<Phone> {
     this.logger.debug('PhoneService.create: Called');
-    return this.phoneRepository.create(createPhoneDto);
+    return this.phoneRepository.create(createPhoneDto, transaction);
   }
 
   async findAll(filters?: PhoneFilters): Promise<Phone[]> {
