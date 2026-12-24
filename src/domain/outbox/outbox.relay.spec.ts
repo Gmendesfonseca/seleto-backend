@@ -68,10 +68,7 @@ describe('OutboxRelay.relayBatch', () => {
 
     await expect(relay.relayBatch()).resolves.toBe(1);
 
-    expect(healthy.update).toHaveBeenCalledWith(
-      { publishedAt: expect.any(Date) },
-      { transaction },
-    );
+    expect(healthy.update).toHaveBeenCalledWith({ publishedAt: expect.any(Date) }, { transaction });
     expect(poison.update).toHaveBeenCalledWith(
       { attempts: 1, lastError: 'message too large', nextAttemptAt: expect.any(Date) },
       { transaction },

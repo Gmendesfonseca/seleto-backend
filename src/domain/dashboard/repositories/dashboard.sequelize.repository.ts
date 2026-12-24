@@ -256,10 +256,7 @@ export class DashboardSequelizeRepository implements DashboardRepository {
     const { include, where } = this.ownedByCompany(companyId);
     const rows = (await this.applicationModel.findAll({
       attributes: [
-        [
-          fn('to_char', fn('timezone', 'UTC', col('Application.created_at')), 'YYYY-MM'),
-          'bucket',
-        ],
+        [fn('to_char', fn('timezone', 'UTC', col('Application.created_at')), 'YYYY-MM'), 'bucket'],
         [fn('COUNT', col('Application.id')), 'count'],
       ],
       where: {
