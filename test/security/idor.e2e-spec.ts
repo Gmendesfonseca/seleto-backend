@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
-import { getModelToken } from '@nestjs/sequelize';
+import { getConnectionToken, getModelToken } from '@nestjs/sequelize';
 import { faker } from '@faker-js/faker';
 import { AuthHelper, TestUser } from '../helpers/auth-helper';
 import { authGuardProvider } from '../helpers/auth-guard.provider';
@@ -60,6 +60,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
     create: jest.fn(async (dto: object) => ({ id: faker.string.uuid(), ...dto })),
     update: jest.fn(async (id: string) => vacancies[id]),
     delete: jest.fn(async () => undefined),
+    countByFilters: jest.fn(async () => 0),
   };
   const bulkStub = { bulkCreate: jest.fn(async () => []) };
   const stepRepo = { ...bulkStub, findByVacancyId: jest.fn(async () => []), update: jest.fn() };
@@ -115,6 +116,10 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
       ],
       providers: [
         authGuardProvider,
+        {
+          provide: getConnectionToken(),
+          useValue: { transaction: (work: (t: unknown) => unknown) => work({}) },
+        },
         { provide: VacancyServiceInterface, useClass: VacancyService },
         { provide: VacancyApplicationServiceInterface, useClass: VacancyApplicationService },
         { provide: VacancyRepository, useValue: vacancyRepo },
@@ -216,6 +221,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
       expect(vacancyRepo.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ companyId: companyB }),
+        { page: 1, limit: 10 },
       );
     });
 
@@ -246,6 +252,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
       expect(res.status).toBe(201);
       expect(vacancyRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ companyId: companyB }),
+        {},
       );
     });
   });
@@ -289,6 +296,7 @@ describe('IDOR - tenant and owner isolation (e2e)', () => {
 
       expect(vacancyRepo.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ status: 'published' }),
+        { page: 1, limit: 10 },
       );
     });
   });

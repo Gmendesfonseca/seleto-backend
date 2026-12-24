@@ -1,3 +1,4 @@
+import { getConnectionToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
@@ -52,6 +53,7 @@ describe('Access and refresh tokens are not interchangeable (e2e)', () => {
           useValue: { findByUserId: jest.fn().mockResolvedValue({ id: 'person-1', cpf: '1' }) },
         },
         { provide: PhoneServiceInterface, useValue: {} },
+        { provide: getConnectionToken(), useValue: {} },
       ],
     }).compile();
 
