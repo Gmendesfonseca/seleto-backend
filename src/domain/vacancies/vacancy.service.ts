@@ -132,20 +132,12 @@ export class VacancyService implements VacancyServiceInterface {
   ): Promise<Vacancy> {
     this.logger.debug('VacancyService.update: Called');
     await assertVacancyBelongsTo(this.repository, id, companyId);
-    const vacancy = await this.repository.findOne(id);
-    if (!vacancy) {
-      throw new NotFoundException(`Vacancy with id ${id} not found`);
-    }
     return this.repository.update(id, updateVacancyDto);
   }
 
   async remove(id: string, companyId: string | null): Promise<void> {
     this.logger.debug('VacancyService.remove: Called');
     await assertVacancyBelongsTo(this.repository, id, companyId);
-    const vacancy = await this.repository.findOne(id);
-    if (!vacancy) {
-      throw new NotFoundException(`Vacancy with id ${id} not found`);
-    }
     await this.repository.delete(id);
   }
 
