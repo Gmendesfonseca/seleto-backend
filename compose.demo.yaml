@@ -154,7 +154,7 @@ services:
   notifications:
     build:
       # Pinned seleto-notifications commit; NOTIFICATIONS_CONTEXT overrides it with a local checkout.
-      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#9895590e46d1c8bc607cefcff837b99613ed90b8}
+      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#86a24fa5d0214586056f03c256d85749da90398d}
     image: seleto-demo-notifications:local
     environment:
       DATABASE_URL: ecto://notifications:demo-only-not-a-secret@notifications-db/seleto_notifications
