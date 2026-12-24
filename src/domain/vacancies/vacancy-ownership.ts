@@ -3,7 +3,7 @@ import { VacancyRepository } from './interfaces/vacancy.repository.interface';
 
 // A vacancy of another company answers 404 so its existence is not disclosed.
 export async function assertVacancyBelongsTo(
-  vacancies: VacancyRepository,
+  vacancies: Pick<VacancyRepository, 'findCompanyId'>,
   vacancyId: string,
   companyId: string | null,
 ): Promise<void> {

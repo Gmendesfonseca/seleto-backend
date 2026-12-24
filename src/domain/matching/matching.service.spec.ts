@@ -73,12 +73,11 @@ const persons: Record<string, { competences: any[]; experiences: any[]; formatio
   },
 };
 
-function buildService(vacancy: Record<string, unknown>) {
+function buildService(vacancy: Record<string, unknown>, engine = new TsMatchEngine()) {
   const rowsOf = (key: string, ids: string[], list: (id: string) => any[]) =>
     ids.flatMap((id) => (persons[id] ? list(id) : [])).map((row) => ({ ...row, key }));
 
   const personModel = {
-    findByPk: jest.fn(async (id: string) => (persons[id] ? { id, ...persons[id] } : null)),
     findAll: jest.fn(async ({ where }: any) =>
       (where.id as string[]).filter((id) => persons[id]).map((id) => ({ id })),
     ),
@@ -119,7 +118,7 @@ function buildService(vacancy: Record<string, unknown>) {
     personCompetenceModel as never,
     personExperienceModel as never,
     personFormationModel as never,
-    new TsMatchEngine(),
+    engine,
   );
   return { service, repository, applicationModel, personModel };
 }
@@ -223,6 +222,27 @@ describe('MatchingService.recalculateForVacancy', () => {
       }
     },
   );
+});
+
+describe('MatchingService.calculateMatch', () => {
+  it('scores through the configured engine', async () => {
+    const engine = new TsMatchEngine();
+    const scoreBatch = jest.spyOn(engine, 'scoreBatch');
+    const { service } = buildService(vacancies.senior_onsite, engine);
+
+    await service.calculateMatch('senior', vacancyId);
+
+    expect(scoreBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an unknown person', async () => {
+    const { service, repository } = buildService(vacancies.senior_onsite);
+
+    await expect(service.calculateMatch('nobody', vacancyId)).rejects.toThrow(
+      'Person with id nobody not found',
+    );
+    expect(repository.upsert).not.toHaveBeenCalled();
+  });
 });
 
 describe('MatchingService.assertVacancyOwnedBy', () => {
