@@ -1,3 +1,4 @@
+import { FIRST_PAGE, Page, toPaginatedList } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { StepService } from './interfaces/step.service.interface';
 import { StepRepository } from './repositories/step.repository.interface';
@@ -20,13 +21,13 @@ export class StepServiceImpl implements StepService {
     return this.stepRepository.create(createStepDto);
   }
 
-  async findAll(filters?: StepFilters): Promise<PaginatedList<Step>> {
+  async findAll(filters?: StepFilters, page: Page = FIRST_PAGE): Promise<PaginatedList<Step>> {
     this.logger.debug('StepService.findAll: Called');
-    const models = await this.stepRepository.findAll(filters);
-    return {
-      data: models,
-      meta: { total: models.length, currentPage: 1, lastPage: 1, perPage: models.length },
-    };
+    const [models, total] = await Promise.all([
+      this.stepRepository.findAll(filters, page),
+      this.stepRepository.countByFilters(filters),
+    ]);
+    return toPaginatedList(models, total, page);
   }
 
   async findOne(id: string): Promise<Step | null> {

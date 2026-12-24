@@ -1,3 +1,4 @@
+import { Page, pageWindow } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Step } from '../step.model';
@@ -27,7 +28,7 @@ export class StepSequelizeRepository implements StepRepository {
     } as unknown as Step);
   }
 
-  async findAll(filters?: StepFilters): Promise<Step[]> {
+  async findAll(filters?: StepFilters, page?: Page): Promise<Step[]> {
     this.logger.debug('StepSequelizeRepository.findAll: Called');
     const where: WhereOptions<Step> = {};
 
@@ -43,6 +44,11 @@ export class StepSequelizeRepository implements StepRepository {
 
     return this.model.findAll({
       where,
+      order: [
+        ['createdAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
+      ...(page && pageWindow(page)),
       include: [
         {
           model: Company,

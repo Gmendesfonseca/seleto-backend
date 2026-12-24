@@ -2058,6 +2058,23 @@
             "schema": {
               "type": "number"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2102,7 +2119,25 @@
     "/api/v1/vacancies/published": {
       "get": {
         "operationId": "VacancyController_findPublished",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -2450,6 +2485,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2542,6 +2594,23 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
             }
           }
         ],
@@ -2684,6 +2753,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2732,6 +2818,23 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
             }
           }
         ],
@@ -3663,6 +3766,23 @@
             "in": "query",
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size, 10 by default and at most 30",
+            "schema": {
+              "type": "number"
             }
           }
         ],

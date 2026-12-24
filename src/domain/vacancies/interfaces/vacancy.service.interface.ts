@@ -1,3 +1,4 @@
+import { Page } from 'src/shared/middleware/pagination/pagination';
 import { VacancyFilters, VacancyStatus } from './vacancy.interface';
 import { CreateVacancyDto, UpdateVacancyDto } from '../dto/vacancy.dto';
 import { Vacancy } from '../vacancy.model';
@@ -34,7 +35,7 @@ export class CreateVacancyResult {
 }
 export abstract class VacancyServiceInterface {
   abstract create(createVacancyDto: CreateVacancyDto): Promise<CreateVacancyResult>;
-  abstract findAll(filters?: VacancyFilters): Promise<PaginatedList<Vacancy>>;
+  abstract findAll(filters?: VacancyFilters, page?: Page): Promise<PaginatedList<Vacancy>>;
   abstract findOne(id: string, companyId: string | null): Promise<Vacancy | null>;
   abstract findPublishedOne(id: string): Promise<Vacancy>;
   abstract update(
@@ -44,7 +45,7 @@ export abstract class VacancyServiceInterface {
   ): Promise<Vacancy>;
   abstract remove(id: string, companyId: string | null): Promise<void>;
   abstract findByCompany(companyId: string): Promise<Vacancy[]>;
-  abstract findPublished(): Promise<PaginatedList<Vacancy>>;
+  abstract findPublished(page?: Page): Promise<PaginatedList<Vacancy>>;
   abstract publishVacancy(id: string, companyId: string | null): Promise<Vacancy>;
   abstract closeVacancy(id: string, companyId: string | null): Promise<Vacancy>;
   abstract findBestCandidates(

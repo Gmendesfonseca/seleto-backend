@@ -1,3 +1,4 @@
+import { Page, pageWindow } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Address } from '../address.model';
@@ -30,31 +31,16 @@ export class AddressSequelizeRepository implements AddressRepository {
     } as any);
   }
 
-  async findAll(filters?: AddressFilters): Promise<Address[]> {
+  async findAll(filters?: AddressFilters, page?: Page): Promise<Address[]> {
     this.logger.debug('AddressSequelizeRepository.findAll: Called');
-    const where: WhereOptions<Address> = {};
-
-    if (filters?.userId) {
-      where.userId = filters.userId;
-    }
-
-    if (filters?.city) {
-      where.city = filters.city;
-    }
-
-    if (filters?.state) {
-      where.state = filters.state;
-    }
-
-    if (filters?.country) {
-      where.country = filters.country;
-    }
-
-    if (filters?.isPrimary !== undefined) {
-      where.isPrimary = filters.isPrimary;
-    }
-
-    return this.addressModel.findAll({ where });
+    return this.addressModel.findAll({
+      where: this.toWhere(filters),
+      order: [
+        ['createdAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
+      ...(page && pageWindow(page)),
+    });
   }
 
   async findOne(id: string): Promise<Address | null> {
@@ -80,5 +66,35 @@ export class AddressSequelizeRepository implements AddressRepository {
   async findByUser(userId: string): Promise<Address[]> {
     this.logger.debug('AddressSequelizeRepository.findByUser: Called');
     return this.addressModel.findAll({ where: { userId } });
+  }
+
+  async countByFilters(filters?: AddressFilters): Promise<number> {
+    return this.addressModel.count({ where: this.toWhere(filters) });
+  }
+
+  private toWhere(filters?: AddressFilters): WhereOptions<Address> {
+    const where: WhereOptions<Address> = {};
+
+    if (filters?.userId) {
+      where.userId = filters.userId;
+    }
+
+    if (filters?.city) {
+      where.city = filters.city;
+    }
+
+    if (filters?.state) {
+      where.state = filters.state;
+    }
+
+    if (filters?.country) {
+      where.country = filters.country;
+    }
+
+    if (filters?.isPrimary !== undefined) {
+      where.isPrimary = filters.isPrimary;
+    }
+
+    return where;
   }
 }

@@ -1,3 +1,4 @@
+import { FIRST_PAGE, Page, toPaginatedList } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   VacancyServiceInterface,
@@ -52,13 +53,16 @@ export class VacancyService implements VacancyServiceInterface {
     return vacancy;
   }
 
-  async findAll(filters?: VacancyFilters): Promise<PaginatedList<Vacancy>> {
+  async findAll(
+    filters?: VacancyFilters,
+    page: Page = FIRST_PAGE,
+  ): Promise<PaginatedList<Vacancy>> {
     this.logger.debug('VacancyService.findAll: Called');
-    const models = await this.repository.findAll(filters);
-    return {
-      data: models,
-      meta: { total: models.length, currentPage: 1, lastPage: 1, perPage: models.length },
-    };
+    const [models, total] = await Promise.all([
+      this.repository.findAll(filters, page),
+      this.repository.countByFilters(filters),
+    ]);
+    return toPaginatedList(models, total, page);
   }
 
   async create({
@@ -150,13 +154,9 @@ export class VacancyService implements VacancyServiceInterface {
     return this.repository.findByCompany(companyId);
   }
 
-  async findPublished(): Promise<PaginatedList<Vacancy>> {
+  async findPublished(page: Page = FIRST_PAGE): Promise<PaginatedList<Vacancy>> {
     this.logger.debug('VacancyService.findPublished: Called');
-    const models = await this.repository.findAll({ status: VacancyStatus.PUBLISHED });
-    return {
-      data: models,
-      meta: { total: models.length, currentPage: 1, lastPage: 1, perPage: models.length },
-    };
+    return this.findAll({ status: VacancyStatus.PUBLISHED }, page);
   }
 
   async publishVacancy(id: string, companyId: string | null): Promise<Vacancy> {

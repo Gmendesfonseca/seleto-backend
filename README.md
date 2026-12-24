@@ -118,6 +118,10 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 - Swagger UI is served at `/docs` when the API is running (outside the `api/v1` prefix).
 - `openapi.json` is committed at the repo root. CI runs `npm run openapi:check`, which regenerates it and `src/metadata.ts` and fails if either differs from what is committed.
 
+## Pagination
+
+The application lists (`/applications`, `/vacancies/:id/applications`, `/applicants/:applicantId/applications`), the vacancy lists (`/vacancies`, `/vacancies/published`), `/steps` and `/addresses` answer `{ data, meta }` and take `page` and `limit`. The default page size is 10 and the maximum 30; a larger value is rejected with 400. `meta.total` counts every match, not only the page. The ranking UI reads the first vacancy of the list and the demo scripts read the first page of a vacancy's applications, so the default covers both.
+
 ## Architecture
 
 A modular NestJS monolith. Each business area under `src/domain/` (vacancies, steps, applications, matching, competences, companies, users, auth, roles, permissions, …) owns its controller, service, DTOs and repositories behind interfaces, so persistence can be swapped without touching business rules.
@@ -188,7 +192,7 @@ The full list, with severity and file references, is in the [threat model](docs/
 
 - **Auth tokens:** access and refresh tokens are told apart by a `typ` claim (`access` / `refresh`), but refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
 - **Ownership not yet enforced** on users, companies, persons (`GET`), applications by id, steps, process templates, phones, addresses, recruitment, `POST /matching/recalculate/:matchId`, and dashboard aggregates for person tokens.
-- Signup with a duplicate CNPJ returns 500 instead of 409, and signup is not transactional (it can leave an orphan user).
+- Signup with a duplicate CNPJ returns 500 instead of 409.
 - `/health` requires auth.
 - The permission, role and vacancy-template models declare `created_at`/`updated_at` columns, which causes notNull errors on insert.
 - The rate limiter keeps counters in memory, so several instances don't share a budget.

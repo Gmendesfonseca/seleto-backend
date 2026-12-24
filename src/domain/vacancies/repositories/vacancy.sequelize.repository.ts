@@ -1,3 +1,4 @@
+import { Page, pageWindow } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { Vacancy } from '../vacancy.model';
@@ -46,7 +47,7 @@ export class VacancySequelizeRepository implements VacancyRepository {
     return this.model.create(vacancyData, { transaction });
   }
 
-  async findAll(filters?: VacancyFilters): Promise<Vacancy[]> {
+  async findAll(filters?: VacancyFilters, page?: Page): Promise<Vacancy[]> {
     this.logger.debug('VacancySequelizeRepository.findAll: Called');
     const where: WhereOptions<Vacancy> = {};
 
@@ -65,7 +66,11 @@ export class VacancySequelizeRepository implements VacancyRepository {
 
     return this.model.findAll({
       where,
-      order: [['created_at', 'DESC']],
+      order: [
+        ['created_at', 'DESC'],
+        ['id', 'ASC'],
+      ],
+      ...(page && pageWindow(page)),
       include: [
         {
           model: Company,

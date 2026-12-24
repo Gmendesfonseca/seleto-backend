@@ -1,9 +1,14 @@
+import { FIRST_PAGE, Page, toPaginatedList } from 'src/shared/middleware/pagination/pagination';
 import { Injectable, Inject, Logger, NotFoundException } from '@nestjs/common';
 import { ApplicationServiceInterface } from './interfaces/application.service.interface';
 import { ApplicationRepository } from './repositories/application.repository.interface';
 import { CreateApplicationDto } from './dto/create.dto';
 import { UpdateApplicationDto } from './dto/update.dto';
-import { Application, ApplicationFilters } from './interfaces/application.interface';
+import {
+  Application,
+  ApplicationFilters,
+  ApplicationStatus,
+} from './interfaces/application.interface';
 import { PaginatedList } from '../../shared/interfaces/entities/pagination.interface';
 import { MatchingService } from '../matching/matching.service';
 import { OutboxService } from '../outbox/outbox.service';
@@ -28,22 +33,16 @@ export class ApplicationService implements ApplicationServiceInterface {
     return this.repository.findOne(id);
   }
 
-  async findAll(filters?: ApplicationFilters): Promise<PaginatedList<Application>> {
+  async findAll(
+    filters?: ApplicationFilters,
+    page: Page = FIRST_PAGE,
+  ): Promise<PaginatedList<Application>> {
     this.logger.debug('ApplicationService.findAll: Called');
-    const [items, _] = await Promise.all([
-      this.repository.findAll(filters),
+    const [items, total] = await Promise.all([
+      this.repository.findAll(filters, page),
       this.repository.countByFilters(filters),
     ]);
-
-    return {
-      data: items,
-      meta: {
-        currentPage: 1,
-        lastPage: 1,
-        perPage: items.length,
-        total: items.length,
-      },
-    };
+    return toPaginatedList(items, total, page);
   }
 
   async count(filters?: ApplicationFilters): Promise<number> {
@@ -108,9 +107,9 @@ export class ApplicationService implements ApplicationServiceInterface {
     });
   }
 
-  async updateStatus(id: string, status: string): Promise<Application> {
+  async updateStatus(id: string, status: ApplicationStatus): Promise<Application> {
     this.logger.debug('ApplicationService.updateStatus: Called');
-    return this.update(id, { status: status as any });
+    return this.update(id, { status });
   }
 
   async remove(id: string): Promise<void> {

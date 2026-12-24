@@ -1,3 +1,4 @@
+import { ApiPagination, Page, RequestedPage } from 'src/shared/middleware/pagination/pagination';
 import {
   Controller,
   Delete,
@@ -31,7 +32,8 @@ export class ApplicationController {
   @Get()
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async index(@Query(ValidationPipe) dto: ApplicationQueryDto) {
+  @ApiPagination()
+  public async index(@Query(ValidationPipe) dto: ApplicationQueryDto, @RequestedPage() page: Page) {
     this.logger.debug('Index: called', { dto });
     const filters: ApplicationFilters = {
       applicantId: dto.applicantId,
@@ -40,7 +42,7 @@ export class ApplicationController {
       dateFrom: dto.dateFrom,
       dateTo: dto.dateTo,
     };
-    return this.service.findAll(filters);
+    return this.service.findAll(filters, page);
   }
 
   @Get(':id')
@@ -90,9 +92,13 @@ export class ApplicantController {
   @Get(':applicantId/applications')
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async indexByApplicant(@Param('applicantId') applicantId: string) {
+  @ApiPagination()
+  public async indexByApplicant(
+    @Param('applicantId') applicantId: string,
+    @RequestedPage() page: Page,
+  ) {
     this.logger.debug('IndexByApplicant: called', { applicantId });
     const filters: ApplicationFilters = { applicantId };
-    return this.service.findAll(filters);
+    return this.service.findAll(filters, page);
   }
 }

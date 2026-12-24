@@ -1,3 +1,4 @@
+import { Page } from 'src/shared/middleware/pagination/pagination';
 import { Injectable } from '@nestjs/common';
 import { ApplicationServiceInterface } from '../applications/interfaces/application.service.interface';
 import { Application } from '../applications/interfaces/application.interface';
@@ -14,9 +15,13 @@ export class VacancyApplicationService implements VacancyApplicationServiceInter
     private readonly applications: ApplicationServiceInterface,
   ) {}
 
-  async list(vacancyId: string, companyId: string | null): Promise<PaginatedList<Application>> {
+  async list(
+    vacancyId: string,
+    companyId: string | null,
+    page?: Page,
+  ): Promise<PaginatedList<Application>> {
     await assertVacancyBelongsTo(this.vacancies, vacancyId, companyId);
-    return this.applications.findAll({ vacancyId });
+    return this.applications.findAll({ vacancyId }, page);
   }
 
   async stats(vacancyId: string, companyId: string | null): Promise<VacancyStatsResponseDto> {
