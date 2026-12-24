@@ -38,17 +38,14 @@ import { MATCH_ENGINE, createMatchEngine } from './match-engine';
       provide: CandidateVacancyMatchRepository,
       useClass: CandidateVacancyMatchSequelizeRepository,
     },
-    {
-      provide: MatchingServiceInterface,
-      useClass: MatchingService,
-    },
+    MatchingService,
+    { provide: MatchingServiceInterface, useExisting: MatchingService },
     {
       provide: MATCH_ENGINE,
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
         createMatchEngine(config.get<string>('MATCHING_ENGINE')),
     },
-    MatchingService,
   ],
   exports: [MatchingService, MatchingServiceInterface],
 })
