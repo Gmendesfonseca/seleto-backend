@@ -23,7 +23,7 @@ export default function PasswordReset({ link }: Props) {
       </p>
       <p>If you did not request a password reset, please ignore this email.</p>
       <p>Thank you,</p>
-      <p>Your Company Team</p>
+      <p>The Seleto team</p>
     </>
   );
 }

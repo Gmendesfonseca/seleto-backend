@@ -5,6 +5,7 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AuthServiceInterface, SignInResponse, SignUpDto } from './interfaces';
 import { UserInterface, UsersServiceInterface } from '../users/interfaces';
@@ -39,6 +40,7 @@ export class AuthService implements AuthServiceInterface {
     private readonly phoneService: PhoneServiceInterface,
     @InjectConnection() private readonly sequelize: Sequelize,
     private readonly sessions: SessionService,
+    private readonly config: ConfigService,
   ) {}
 
   async signIn(email: string, password: string): Promise<SignInResponse> {
@@ -95,7 +97,7 @@ export class AuthService implements AuthServiceInterface {
         to: email,
         subject: 'Bem vindo ao Seleto!',
         template: 'welcome',
-        context: { username },
+        context: { name: username, link: this.config.get('FRONTEND_URL') },
       });
     } catch (error) {
       this.logger.warn('Failed to send welcome email', error);
@@ -143,16 +145,16 @@ export class AuthService implements AuthServiceInterface {
     });
 
     // Not awaited: the SMTP round trip would tell a registered email apart by its timing.
-    void this.sendPasswordReset(email, secretKey, user.username);
+    void this.sendPasswordReset(email, secretKey);
   }
 
-  private async sendPasswordReset(email: string, secretKey: string, username: string) {
+  private async sendPasswordReset(email: string, secretKey: string) {
     try {
       await this.mailerService.sendMail({
         to: email,
         subject: 'Solicitação de Redefinição de Senha',
         template: 'password-reset',
-        context: { secretKey, username },
+        context: { link: `${this.config.get('FRONTEND_URL')}/reset-password/${secretKey}` },
       });
     } catch (error) {
       this.logger.warn('Failed to send password reset email', error);

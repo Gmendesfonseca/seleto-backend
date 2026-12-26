@@ -18,7 +18,7 @@ export default function ChangeEmail({ link }: Props) {
       </p>
       <p>If you did not request this change, you can safely ignore this email.</p>
       <p>Thank you,</p>
-      <p>Your Company Team</p>
+      <p>The Seleto team</p>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { getConnectionToken } from '@nestjs/sequelize';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as bcrypt from 'bcrypt';
@@ -47,6 +48,7 @@ describe('Access and refresh tokens are not interchangeable (e2e)', () => {
         { provide: AuthServiceInterface, useClass: AuthService },
         { provide: UsersServiceInterface, useValue: usersService },
         { provide: SecretServiceInterface, useValue: {} },
+        { provide: ConfigService, useValue: { get: jest.fn() } },
         { provide: MailerService, useValue: {} },
         { provide: CompanyServiceInterface, useValue: {} },
         {
