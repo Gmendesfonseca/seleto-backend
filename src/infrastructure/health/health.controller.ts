@@ -26,8 +26,8 @@ export class HealthController {
   // Public for load balancers and orchestrators, so it says nothing about what failed.
   @Get()
   @Public()
-  @ApiOkResponse({ schema: statusSchema('ok') })
-  @ApiServiceUnavailableResponse({ schema: statusSchema('error') })
+  @ApiOkResponse({ description: 'Up', schema: statusSchema('ok') })
+  @ApiServiceUnavailableResponse({ description: 'Down', schema: statusSchema('error') })
   public async check() {
     try {
       await this.health.check([
