@@ -33,11 +33,11 @@ export class Role extends Model<Role> {
   company: Relation<Company>;
 
   @Column({ type: DataType.DATE, allowNull: false })
-  created_at: Date;
+  createdAt: Date;
 
   @Column({ type: DataType.DATE, allowNull: false })
-  updated_at: Date;
+  updatedAt: Date;
 
   @Column({ type: DataType.DATE, allowNull: true })
-  deleted_at: Date;
+  deletedAt: Date | null;
 }

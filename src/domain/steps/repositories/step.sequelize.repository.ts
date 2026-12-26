@@ -122,11 +122,15 @@ export class StepSequelizeRepository implements StepRepository {
     });
   }
 
-  async findByTemplateOrdered(templateId: string): Promise<Step[]> {
+  // Steps of a template carry no position of their own; creation order is the process order.
+  async findByTemplateOrdered(templateId: string, companyId: string): Promise<Step[]> {
     this.logger.debug('StepSequelizeRepository.findByTemplateOrdered: Called');
     return this.model.findAll({
-      where: { template_id: templateId },
-      order: [['order', 'ASC']],
+      where: { template_id: templateId, company_id: companyId },
+      order: [
+        ['createdAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
     });
   }
 

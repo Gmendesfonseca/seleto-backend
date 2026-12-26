@@ -5,6 +5,7 @@ import { VacancyTemplateRepository } from './vacancy-template.repository.interfa
 import { CreateVacancyTemplateDto, UpdateVacancyTemplateDto } from '../dto/vacancy-template.dto';
 import { VacancyTemplateFilters } from '../interfaces/vacancy-template.interface';
 import { Company } from 'src/domain/companies/company.model';
+import { User } from 'src/domain/users/user.model';
 import { Op, WhereOptions } from 'sequelize';
 
 @Injectable()
@@ -46,7 +47,8 @@ export class VacancyTemplateSequelizeRepository implements VacancyTemplateReposi
       include: [
         {
           model: Company,
-          attributes: ['id', 'name'],
+          attributes: ['id'],
+          include: [{ model: User, attributes: ['name'] }],
         },
       ],
     });
@@ -59,7 +61,8 @@ export class VacancyTemplateSequelizeRepository implements VacancyTemplateReposi
       include: [
         {
           model: Company,
-          attributes: ['id', 'name'],
+          attributes: ['id'],
+          include: [{ model: User, attributes: ['name'] }],
         },
       ],
     });
