@@ -83,7 +83,7 @@ describe('Users Controller - GET /users/:id (e2e)', () => {
     it('should work when authenticated as well', async () => {
       // Arrange
       mockUsersService.findById.mockResolvedValue(mockUser);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: mockUser.id });
 
       // Act
       const { response } = await authHelper.authenticatedGet(`/users/${mockUser.id}`, testUser);

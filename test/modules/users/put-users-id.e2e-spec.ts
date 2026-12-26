@@ -68,7 +68,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should update user when authenticated', async () => {
       // Arrange
       mockUsersService.update.mockResolvedValue(mockUpdateResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -112,7 +112,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should validate UUID format for user ID', async () => {
       // Arrange
       const invalidId = 'not-a-uuid';
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -132,7 +132,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         ...validUpdateUserData,
         email: 'invalid-email-format',
       };
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -152,7 +152,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         ...validUpdateUserData,
         username: 12345,
       };
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -172,7 +172,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         ...validUpdateUserData,
         status: 'INVALID_STATUS',
       };
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -192,7 +192,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         username: faker.internet.username(),
       };
       mockUsersService.update.mockResolvedValue(mockUpdateResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -211,7 +211,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should work with person user', async () => {
       // Arrange
       mockUsersService.update.mockResolvedValue(mockUpdateResponse);
-      const personUser = authHelper.createPersonUser();
+      const personUser = { ...authHelper.createPersonUser(), id: userId };
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -228,7 +228,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should work with company user', async () => {
       // Arrange
       mockUsersService.update.mockResolvedValue(mockUpdateResponse);
-      const companyUser = authHelper.createCompanyUser();
+      const companyUser = { ...authHelper.createCompanyUser(), id: userId };
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -247,7 +247,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should handle NotFoundException when user not found', async () => {
       // Arrange
       mockUsersService.update.mockRejectedValue(new NotFoundException('User not found'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -263,7 +263,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should handle generic service errors as BadRequestException', async () => {
       // Arrange
       mockUsersService.update.mockRejectedValue(new Error('Database error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -282,7 +282,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       const constraintError = new Error('Username already exists');
       constraintError.name = 'ConflictException';
       mockUsersService.update.mockRejectedValue(constraintError);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -301,7 +301,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Arrange
       const usernameUpdate = { username: faker.internet.username() };
       mockUsersService.update.mockResolvedValue({ ...mockUpdateResponse, ...usernameUpdate });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -319,7 +319,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Arrange
       const emailUpdate = { email: faker.internet.email() };
       mockUsersService.update.mockResolvedValue({ ...mockUpdateResponse, ...emailUpdate });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -337,7 +337,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Arrange
       const statusUpdate = { status: 'INACTIVE' };
       mockUsersService.update.mockResolvedValue({ ...mockUpdateResponse, ...statusUpdate });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -358,7 +358,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         ...mockUpdateResponse,
         ...verificationUpdate,
       });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -383,7 +383,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
         ...mockUpdateResponse,
         ...multipleFieldsUpdate,
       });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -404,7 +404,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     it('should return updated user data with correct structure', async () => {
       // Arrange
       mockUsersService.update.mockResolvedValue(mockUpdateResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -430,7 +430,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Arrange
       const userWithPassword = { ...mockUpdateResponse, password: 'secret123' };
       mockUsersService.update.mockResolvedValue(userWithPassword);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(

@@ -27,6 +27,7 @@ export interface UpdateUserInput {
 }
 
 export interface UserFilters {
+  id?: string;
   email?: string;
   username?: string;
   status?: string;

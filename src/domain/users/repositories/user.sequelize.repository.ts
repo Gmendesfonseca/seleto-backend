@@ -52,6 +52,9 @@ export class UserSequelizeRepository implements UserRepositoryInterface {
     this.logger.debug('UserSequelizeRepository.findAll: Called');
     const where: WhereOptions<User> = {};
 
+    if (data?.id) {
+      where.id = data.id;
+    }
     if (data?.email) {
       where.email = data.email;
     }

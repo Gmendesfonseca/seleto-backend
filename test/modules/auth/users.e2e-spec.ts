@@ -78,6 +78,7 @@ describe('Users Controller (e2e) - Authorized Routes', () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockUsersListResponse);
       expect(mockUsersService.findAll).toHaveBeenCalledWith({
+        id: testUser.id,
         email: undefined,
         username: undefined,
         status: undefined,
@@ -103,6 +104,7 @@ describe('Users Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(mockUsersService.findAll).toHaveBeenCalledWith({
+        id: testUser.id,
         email: 'test@example.com',
         username: undefined,
         status: 'ACTIVE',
@@ -183,7 +185,7 @@ describe('Users Controller (e2e) - Authorized Routes', () => {
     it('should activate user when authenticated', async () => {
       // Arrange
       mockUsersService.activate.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: activateUserDto.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost('/users', activateUserDto, testUser);
@@ -226,7 +228,7 @@ describe('Users Controller (e2e) - Authorized Routes', () => {
     it('should update user when authenticated', async () => {
       // Arrange
       mockUsersService.update.mockResolvedValue({ ...mockUserResponse, ...updateUserDto });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -299,10 +301,7 @@ describe('Users Controller (e2e) - Authorized Routes', () => {
       const testUser = authHelper.createTestUser();
 
       // Act
-      const { response } = await authHelper.authenticatedGet(
-        `/users/${faker.string.uuid()}`,
-        testUser,
-      );
+      const { response } = await authHelper.authenticatedGet(`/users/${testUser.id}`, testUser);
 
       // Assert
       expect(response.status).toBe(404);

@@ -2,6 +2,7 @@ import { Transaction } from 'sequelize';
 import { User } from '../user.model';
 
 type FindAllDto = {
+  id?: string;
   email?: string;
   username?: string;
   status?: string;
