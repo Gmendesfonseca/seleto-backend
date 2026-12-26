@@ -8,12 +8,16 @@ import {
   ParseIntPipe,
   DefaultValuePipe,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { DashboardServiceInterface } from './interfaces/dashboard.service.interface';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
 import { Request } from 'express';
 
+import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
+
 @Controller('dashboard')
+@UseGuards(CompanyAccountGuard)
 export class DashboardController {
   private readonly logger = new Logger(DashboardController.name);
 

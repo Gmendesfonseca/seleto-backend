@@ -98,7 +98,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       it('should return recruitment processes when authenticated', async () => {
         // Arrange
         mockRecruitmentService.findAll.mockResolvedValue(mockRecruitmentProcesses);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
 
         // Act
         const { response } = await authHelper.authenticatedGet('/recruitment-processes', testUser);
@@ -108,7 +108,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
         expect(response.body).toEqual(mockRecruitmentProcesses);
         expect(mockRecruitmentService.findAll).toHaveBeenCalledWith({
           status: undefined,
-          companyId: undefined,
+          companyId: testUser.companyId,
           recruiterId: undefined,
           limit: 10,
           offset: 0,
@@ -118,7 +118,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       it('should handle query parameters when authenticated', async () => {
         // Arrange
         mockRecruitmentService.findAll.mockResolvedValue(mockRecruitmentProcesses);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
         const companyId = faker.string.uuid();
         const recruiterId = faker.string.uuid();
 
@@ -132,7 +132,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
         expect(response.status).toBe(200);
         expect(mockRecruitmentService.findAll).toHaveBeenCalledWith({
           status: 'ACTIVE',
-          companyId,
+          companyId: testUser.companyId,
           recruiterId,
           limit: 20,
           offset: 5,
@@ -142,7 +142,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       it('should use default values for limit and offset', async () => {
         // Arrange
         mockRecruitmentService.findAll.mockResolvedValue(mockRecruitmentProcesses);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
 
         // Act
         const { response } = await authHelper.authenticatedGet(
@@ -154,7 +154,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
         expect(response.status).toBe(200);
         expect(mockRecruitmentService.findAll).toHaveBeenCalledWith({
           status: 'COMPLETED',
-          companyId: undefined,
+          companyId: testUser.companyId,
           recruiterId: undefined,
           limit: 10,
           offset: 0,
@@ -195,7 +195,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       it('should return recruitment process when authenticated', async () => {
         // Arrange
         mockRecruitmentService.findOne.mockResolvedValue(mockRecruitmentProcess);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
 
         // Act
         const { response } = await authHelper.authenticatedGet(
@@ -252,7 +252,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       it('should return recent activities when authenticated', async () => {
         // Arrange
         mockRecruitmentService.getRecentActivities.mockResolvedValue(mockRecentActivities);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
 
         // Act
         const { response } = await authHelper.authenticatedGet('/activities/recent', testUser);
@@ -260,13 +260,16 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
         // Assert
         expect(response.status).toBe(200);
         expect(response.body).toEqual(mockRecentActivities);
-        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(10, undefined);
+        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(
+          10,
+          testUser.companyId,
+        );
       });
 
       it('should handle limit and companyId parameters when authenticated', async () => {
         // Arrange
         mockRecruitmentService.getRecentActivities.mockResolvedValue(mockRecentActivities);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
         const companyId = faker.string.uuid();
 
         // Act
@@ -278,13 +281,16 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
         // Assert
         expect(response.status).toBe(200);
         expect(response.body).toEqual(mockRecentActivities);
-        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(25, companyId);
+        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(
+          25,
+          testUser.companyId,
+        );
       });
 
       it('should use default limit value when not provided', async () => {
         // Arrange
         mockRecruitmentService.getRecentActivities.mockResolvedValue(mockRecentActivities);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser();
         const companyId = faker.string.uuid();
 
         // Act
@@ -295,7 +301,10 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
 
         // Assert
         expect(response.status).toBe(200);
-        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(10, companyId);
+        expect(mockRecruitmentService.getRecentActivities).toHaveBeenCalledWith(
+          10,
+          testUser.companyId,
+        );
       });
 
       it('should return 401 when not authenticated', async () => {
@@ -331,7 +340,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
     it('should handle service errors gracefully for recruitment processes', async () => {
       // Arrange
       mockRecruitmentService.findAll.mockRejectedValue(new Error('Database connection error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/recruitment-processes', testUser);
@@ -345,7 +354,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       // Arrange
       const notFoundError = new NotFoundException('Process not found');
       mockRecruitmentService.findOne.mockRejectedValue(notFoundError);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const processId = faker.string.uuid();
 
       // Act
@@ -363,7 +372,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       mockRecruitmentService.getRecentActivities.mockRejectedValue(
         new Error('Service unavailable'),
       );
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/activities/recent', testUser);
@@ -378,7 +387,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
     it('should pass a non-UUID process ID through to the service', async () => {
       // Arrange
       mockRecruitmentService.findOne.mockResolvedValue(mockRecruitmentProcess);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const invalidId = 'invalid-uuid';
 
       // Act
@@ -394,7 +403,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
 
     it('should validate limit parameter type for recruitment processes', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -409,7 +418,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
 
     it('should validate offset parameter type for recruitment processes', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -424,7 +433,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
 
     it('should validate limit parameter type for activities', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -440,7 +449,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
     it('should pass a non-UUID companyId through to the service', async () => {
       // Arrange
       mockRecruitmentService.findAll.mockResolvedValue(mockRecruitmentProcesses);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -451,7 +460,7 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(mockRecruitmentService.findAll).toHaveBeenCalledWith(
-        expect.objectContaining({ companyId: 'invalid-uuid' }),
+        expect.objectContaining({ companyId: testUser.companyId }),
       );
     });
   });
@@ -470,17 +479,15 @@ describe('Recruitment Controller (e2e) - Authorized Routes', () => {
       expect(response.body).toEqual(mockRecruitmentProcesses);
     });
 
-    it('should work with person user for activities', async () => {
+    it('should refuse a person user for activities', async () => {
       // Arrange
-      mockRecruitmentService.getRecentActivities.mockResolvedValue(mockRecentActivities);
       const personUser = authHelper.createPersonUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/activities/recent', personUser);
 
       // Assert
-      expect(response.status).toBe(200);
-      expect(response.body).toEqual(mockRecentActivities);
+      expect(response.status).toBe(403);
     });
   });
 });

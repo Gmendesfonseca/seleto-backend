@@ -64,9 +64,14 @@ export class CompanySequelizeRepository implements CompanyRepository {
   async findAll(
     pagination: PaginationParams,
     search?: SearchParams,
+    ownerId?: string,
   ): Promise<PaginatedList<Company>> {
     this.logger.debug('FindAll: Called');
     const where: WhereOptions<Company> = {};
+
+    if (ownerId) {
+      where.id = ownerId;
+    }
 
     if (search?.search) {
       where.cnpj = { [Op.like]: `${search.search}%` };

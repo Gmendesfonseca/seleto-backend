@@ -91,7 +91,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should list companies when authenticated', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -125,26 +125,26 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should handle pagination parameters', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/companies?page=2&limit=5', testUser);
 
       // Assert
       const query = { page: '2', limit: '5' };
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query);
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query, testUser.companyId);
     });
 
     it('should handle default pagination when not specified', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/companies', testUser);
 
       // Assert
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith({}, {});
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith({}, {}, testUser.companyId);
     });
   });
 
@@ -152,20 +152,20 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should handle search query parameter', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/companies?search=tech+company', testUser);
 
       // Assert
       const query = { search: 'tech company' };
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query);
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query, testUser.companyId);
     });
 
     it('should handle multiple query parameters', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet(
@@ -175,12 +175,12 @@ describe('Companies Controller - GET /companies (e2e)', () => {
 
       // Assert
       const query = { page: '1', limit: '20', search: 'startup', sort: 'name' };
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query);
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query, testUser.companyId);
     });
   });
 
   describe('User Context Tests', () => {
-    it('should work with person user', async () => {
+    it('should refuse a person user', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
       const personUser = authHelper.createPersonUser();
@@ -189,8 +189,8 @@ describe('Companies Controller - GET /companies (e2e)', () => {
       const { response } = await authHelper.authenticatedGet('/companies', personUser);
 
       // Assert
-      expect(response.status).toBe(200);
-      expect(mockCompanyService.findAll).toHaveBeenCalled();
+      expect(response.status).toBe(403);
+      expect(mockCompanyService.findAll).not.toHaveBeenCalled();
     });
 
     it('should work with company user', async () => {
@@ -211,7 +211,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should handle service errors gracefully', async () => {
       // Arrange
       mockCompanyService.findAll.mockRejectedValue(new Error('Database connection error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -227,7 +227,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
         pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
       };
       mockCompanyService.findAll.mockResolvedValue(emptyResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -240,7 +240,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should handle invalid pagination parameters gracefully', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -257,7 +257,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should return companies with correct structure', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -296,7 +296,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
         })),
       };
       mockCompanyService.findAll.mockResolvedValue(companiesWithOptionalFields);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -312,14 +312,14 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should call service with correct parameters for pagination and search', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/companies?page=3&limit=15&search=technology', testUser);
 
       // Assert
       const query = { page: '3', limit: '15', search: 'technology' };
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query);
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query, testUser.companyId);
       expect(mockCompanyService.findAll).toHaveBeenCalledTimes(1);
     });
 
@@ -336,7 +336,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
         customMetadata: { additionalInfo: true },
       };
       mockCompanyService.findAll.mockResolvedValue(customResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -351,7 +351,7 @@ describe('Companies Controller - GET /companies (e2e)', () => {
     it('should handle concurrent requests', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const concurrentRequests = 5;
 
       // Act
