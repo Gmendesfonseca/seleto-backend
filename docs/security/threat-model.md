@@ -9,6 +9,8 @@ Status values:
 
 - **Mitigated in milestone 4**: fixed by milestone 4 (multi-tenant security).
 - **Mitigated**: already handled before milestone 4.
+- **Mitigated by the ownership pass**: ownership enforced on the remaining routes, after milestone 4. Rows
+  T-07 to T-11 keep the references they were reported with.
 - **Open**: known, not fixed. Severity is the reviewer's estimate (High, Medium, Low).
 
 ## 1. Assets
@@ -55,7 +57,7 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | E-03 | D | Throttler counters are in process memory. With N instances the effective limit is N times higher and counters reset on restart | `src/infrastructure/config/limit.module.ts` | Open: needs shared storage (Redis) before running more than one instance | Medium |
 | E-04 | D | `trust proxy` is not set, so behind a load balancer `req.ip` is the proxy address and every anonymous client shares one budget (or, if enabled carelessly, `X-Forwarded-For` becomes spoofable) | `src/main.ts` (no `trust proxy`), `rate-limit.guard.ts:23` | Open: configure the proxy hop count when deploying | Medium |
 | E-05 | D | Match recompute for a vacancy is synchronous inside the request: a large candidate pool ties up the request and the database | `src/domain/matching/matching.service.ts:40-60` | Open | Medium |
-| E-06 | T | Mass assignment: `ValidationPipe` has no `whitelist` or `forbidNonWhitelisted`, and some handlers take `any` bodies, so unexpected fields reach services and models | `src/main.ts:26-30`, `src/domain/templates/process-template.controller.ts:73` | Open | Medium |
+| E-06 | T | Mass assignment: `ValidationPipe` has no `whitelist` or `forbidNonWhitelisted`, and some handlers take `any` bodies, so unexpected fields reach services and models | `src/main.ts:26-30`, `src/domain/templates/process-template.controller.ts:73` | Open (owner fields are now dropped from update bodies; the rest still passes) | Medium |
 | E-07 | I | CORS defaults to `*` with `credentials: true`, and a rejected origin raises an error (500) instead of a clean refusal. Tokens travel in a header, not a cookie, which limits the impact | `src/main.ts:16-17`, `src/main.ts:44-65` | Open | Low |
 | E-08 | I | Swagger UI at `/docs` is public in every environment and lists all routes and schemas | `src/main.ts:33` | Open | Low |
 | E-09 | D | `/health` requires a JWT (`@Authorized()`), so load balancers and orchestrators cannot probe it anonymously | `src/infrastructure/health/health.controller.ts:22` | Open | Low |
@@ -89,13 +91,15 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | T-04 | T | `DELETE /persons/:id/competences/:competenceId` removed a competence from any person | `src/domain/persons/person.controller.ts:79` | Mitigated in milestone 4: owner checked | n/a |
 | T-05 | T/E | Any account could write global competences, which feed every match score | `src/domain/competences/competence.controller.ts:48-70` | Mitigated in milestone 4: company accounts only | n/a |
 | T-06 | S | `POST /applications` accepted an `applicantId` that is not the caller, so a user could apply on behalf of someone else | `src/domain/applications/application.controller.ts:51` | Mitigated in milestone 4: 403 when `applicantId` is not the caller | n/a |
-| T-07 | I/T | Person read, update and delete take any id from any authenticated user, exposing candidate PII | `src/domain/persons/person.controller.ts:46`, `:52`, `:58`, `:123` | Open | High |
-| T-08 | I/T | User read and delete take any id: `GET /users/:id`, `DELETE /users/:id` | `src/domain/users/users.controller.ts:64`, `:138` | Open | High |
-| T-09 | T | Company update, delete and status change take any id from any authenticated user | `src/domain/companies/company.controller.ts:73`, `:80`, `:88` | Open | High |
-| T-10 | I/E | Matching routes (calculate, recalculate, list by vacancy or person, best) have no ownership check, so match scores and the recompute trigger are open to any caller | `src/domain/matching/matching.controller.ts:11-52` | Open | High |
-| T-11 | I/T | Application update and delete, applicant application list, phones, addresses, steps and templates by id: ownership not verified in this review | `src/domain/applications/application.controller.ts:59`, `:67`, `:82`, `src/domain/phones/phone.controller.ts`, `src/domain/addresses/address.controller.ts` | Open (UNVERIFIED, needs a per-route audit) | Medium |
+| T-07 | I/T | Person read, update and delete take any id from any authenticated user, exposing candidate PII | `src/domain/persons/person.controller.ts:46`, `:52`, `:58`, `:123` | Mitigated by the ownership pass: the person, or a company that received their application | n/a |
+| T-08 | I/T | User read and delete take any id: `GET /users/:id`, `DELETE /users/:id` | `src/domain/users/users.controller.ts:64`, `:138` | Mitigated by the ownership pass: only the account itself | n/a |
+| T-09 | T | Company update, delete and status change take any id from any authenticated user | `src/domain/companies/company.controller.ts:73`, `:80`, `:88` | Mitigated by the ownership pass: only the company itself | n/a |
+| T-10 | I/E | Matching routes (calculate, recalculate, list by vacancy or person, best) have no ownership check, so match scores and the recompute trigger are open to any caller | `src/domain/matching/matching.controller.ts:11-52` | Mitigated by the ownership pass: the owning company, or the matched person | n/a |
+| T-11 | I/T | Application update and delete, applicant application list, phones, addresses, steps and templates by id: ownership not verified in this review | `src/domain/applications/application.controller.ts:59`, `:67`, `:82`, `src/domain/phones/phone.controller.ts`, `src/domain/addresses/address.controller.ts` | Mitigated by the ownership pass: audited route by route in [route-ownership.md](route-ownership.md) | n/a |
 | T-12 | E | No role or permission enforcement: `PermissionGuard` exists but is not registered anywhere, and `RoleController` handlers have undecorated parameters, so role routes neither read input nor authorize | `src/shared/guards/permission.guard.ts`, `src/domain/roles/role.controller.ts:12-40` | Open | Medium |
 | T-13 | R | No audit trail of who changed what (only debug logs) | whole API | Open | Low |
+| T-14 | I | Vacancy list and detail responses carried every application (resume, cover letter) and match score to any candidate, and the applicant's own application list carried the other candidates' scores | `src/domain/vacancies/repositories/vacancy.sequelize.repository.ts`, `src/domain/applications/repositories/application.sequelize.repository.ts` | Mitigated by the ownership pass: only the owning company receives them | n/a |
+| T-15 | I | Person profile responses joined the user row, password hash included | `src/domain/persons/repositories/person.sequelize.repository.ts` | Mitigated by the ownership pass: the hash is excluded from the join | n/a |
 
 ### TB4: API to PostgreSQL, Redis, SES, S3
 
@@ -117,14 +121,15 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | --- | --- |
 | Mitigated in milestone 4 | 8 |
 | Mitigated (pre-existing) | 4 |
-| Open | 28 |
+| Mitigated by the ownership pass | 7 |
+| Open | 23 |
 
 Open items by severity:
 
 | Severity | Count |
 | --- | --- |
-| High | 8 |
-| Medium | 11 |
+| High | 4 |
+| Medium | 10 |
 | Low | 9 |
 
 The milestone 4 rate-limit design is documented in `src/shared/throttling/rate-limit.guard.ts`: authenticated

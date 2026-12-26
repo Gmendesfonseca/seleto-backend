@@ -55,7 +55,7 @@ flowchart LR
 
 - **Batched match recompute:** 10,000 applicants re-scored in 4.0 s with 61 SQL statements, down from 31.4 s and 40,010 ([results](perf/results/recompute.md)).
 - **Rust scorer, measured and not adopted:** a napi-rs batch scorer behind `MATCHING_ENGINE` is 6x to 12x faster at scoring but 2.8x slower called from Node, and scoring is under 6% of the recompute, so the default stays `ts` ([results](perf/results/rust-scorer.md), [ADR 0007](docs/adr/0007-rust-batch-scorer.md)).
-- **Tenant isolation, partly:** an IDOR e2e suite (company A vs B, person X vs Y) enforces ownership on vacancies, person updates and their related data, global competences, vacancy templates and the `companyid` header. Ownership is **not** enforced yet on several other resources (users, companies, applications by id, steps and more); see [Known gaps](#known-gaps) and the [threat model](docs/security/threat-model.md).
+- **Tenant isolation:** every route is listed with who may call it in the [route ownership inventory](docs/security/route-ownership.md). An IDOR e2e suite calls each protected one as an intruder and as the owner, and fails when a new route is not listed.
 - **Async with tracing:** status change → transactional outbox → relay → SQS → email from the Elixir service, one Jaeger trace end to end.
 
 > CI runs on every push and pull request: typecheck, lint, unit and e2e tests (counts in each run's job summary on the [Actions page](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml)), the OpenAPI check, `terraform test`, a gitleaks scan of the full git history (the checkout uses `fetch-depth: 0`) and the reviewer demo with its smoke, marketplace, ledger and chaos scripts.
@@ -191,7 +191,8 @@ What the tenant checks cover and what they do not is spelled out here; the secti
 The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
 
 - **Auth tokens:** access and refresh tokens are told apart by a `typ` claim (`access` / `refresh`), but refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
-- **Ownership not yet enforced** on users, companies, persons (`GET`), applications by id, steps, process templates, phones, addresses, recruitment, `POST /matching/recalculate/:matchId`, and dashboard aggregates for person tokens.
+- **Roles and permissions** are not wired: the `/roles` handlers read no input and nothing enforces a permission. Access is decided by ownership only.
+- `GET /vacancy-templates` and `GET /steps/template/:templateId` answer 500 on a real database (they query columns that do not exist).
 - Signup with a duplicate CNPJ returns 500 instead of 409.
 - `/health` requires auth.
 - The permission, role and vacancy-template models declare `created_at`/`updated_at` columns, which causes notNull errors on insert.
