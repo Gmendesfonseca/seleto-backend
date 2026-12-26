@@ -104,18 +104,4 @@ describe('reset and activation secrets (real database)', () => {
     await activate(carla, secret).expect(201);
     await activate(carla, secret).expect(400);
   });
-
-  it('does not change an email with another account secret', async () => {
-    const elisa = await account('elisa');
-    const fabio = await account('fabio');
-    const secret = await issueEmailSecret(elisa.id);
-
-    await http()
-      .put(`/users/${fabio.id}/email`)
-      .set('Authorization', fabio.auth)
-      .send({ email: 'new@example.com', secret })
-      .expect(404);
-
-    expect(await rows("SELECT 1 FROM users WHERE email = 'new@example.com'")).toHaveLength(0);
-  });
 });

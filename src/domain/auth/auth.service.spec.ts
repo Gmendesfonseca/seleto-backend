@@ -86,6 +86,25 @@ describe('AuthService', () => {
     );
   });
 
+  describe('an address changed while the request was in flight', () => {
+    beforeEach(() => {
+      usersService.findByEmail.mockResolvedValueOnce(personUser).mockResolvedValueOnce(null);
+      personService.findByUserId.mockResolvedValue(person);
+    });
+
+    it('hands out no session', async () => {
+      await expect(service.signIn(personUser.email, 'test-password')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('mails no reset key to the old address', async () => {
+      await service.forgotPassword(personUser.email);
+
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
+    });
+  });
+
   describe('signIn', () => {
     it('signs a person session with the person profile in the token payload', async () => {
       usersService.findByEmail.mockResolvedValue(personUser);

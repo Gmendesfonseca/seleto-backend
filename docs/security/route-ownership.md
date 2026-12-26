@@ -37,6 +37,7 @@ company accounts, `companyId`.
 | `PATCH /auth/password` | public | anyone holding a secret | same |
 | `PATCH /auth/forgot-password` | public | anyone | same |
 | `PATCH /auth/reset-password` | public | anyone holding a secret | same |
+| `PATCH /auth/confirm-email` | public | anyone holding the key mailed to the new address | new |
 | `POST /auth/refresh` | public | anyone holding a refresh token | same |
 | `POST /auth/logout` | session | the signed-in user | same |
 | `GET /health` | public | anyone; answers only `{status}` | signed-in callers, with indicator details |
@@ -45,7 +46,7 @@ company accounts, `companyId`.
 | `GET /users/:id` | owner | that user | any caller |
 | `PUT /users/:id` | owner | that user | any caller |
 | `DELETE /users/:id` | owner | that user | any caller |
-| `PUT /users/:id/email` | owner | that user | any caller holding any email secret |
+| `POST /users/:id/email` | owner | that user, with their current password | replaces `PUT /users/:id/email`, which applied the address in the body at once |
 | `PUT /users/:id/username` | owner | that user | any caller |
 | `POST /persons` | owner | a person account, for its own user | any caller, for any user |
 | `GET /persons` | scoped | a person sees themself; a company sees its applicants | any caller listed every person |

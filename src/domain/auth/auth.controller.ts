@@ -70,6 +70,14 @@ export class AuthController {
     await this.service.resetPassword(secretKey, newPassword);
   }
 
+  @Patch('confirm-email')
+  @StrictRateLimit()
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async confirmEmail(@Body(ValidationPipe) { secretKey }: CheckSecretKeyDto) {
+    await this.service.confirmEmail(secretKey);
+  }
+
   @Post('refresh')
   @StrictRateLimit()
   @Public()

@@ -1,15 +1,23 @@
 import { Transaction } from 'sequelize';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
-import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { UniqueConstraintError } from 'sequelize';
+import * as bcrypt from 'bcrypt';
 import {
   UsersServiceInterface,
   UpdateUsernameInput,
   UserInterface,
   UserRepositoryInterface,
   ActivateInput,
-  ChangeEmailInput,
-  RequestChangeEmailInput,
+  RequestEmailChangeInput,
 } from './interfaces';
 import { ConfigService } from '@nestjs/config';
 import { MailerService } from '@nestjs-modules/mailer';
@@ -100,44 +108,56 @@ export class UsersService implements UsersServiceInterface {
     return this.repository.update(id, updateData);
   }
 
-  async requestChangeEmail({ email, id }: RequestChangeEmailInput): Promise<void> {
-    this.logger.debug('UserService.updateEmail: Called');
-    const hasUser = await this.repository.findOne({ email });
-    if (hasUser) {
-      throw new UnauthorizedException('Email already in use');
-    }
+  async requestEmailChange({ id, email, password }: RequestEmailChangeInput): Promise<void> {
+    this.logger.debug('UserService.requestEmailChange: Called');
     const user = await this.repository.findOne({ id });
-    if (!user) {
-      throw new UnauthorizedException('User not found');
+    if (!user || !(await bcrypt.compare(password, user.password))) {
+      throw new ForbiddenException('Invalid password');
     }
     const secret = this.secretService.generateSecret();
-    await this.secretService.createSecret({
-      secret,
-      type: 'EMAIL',
-      userId: user.id,
+    await this.secretService.createEmailChange({ secret, userId: user.id, email });
+    // The new address is not looked up and no email is awaited, so neither the answer nor its
+    // timing tells whether another account has that address.
+    void this.send(email, 'Confirm your new email address', './change-email', {
+      link: `${this.configService.get('FRONTEND_URL')}/change-email/${secret}`,
     });
-    await this.mailerService.sendMail({
-      to: email,
-      subject: 'Change your email',
-      template: './change-email',
-      context: {
-        link: `${this.configService.get('FRONTEND_URL')}/change-email/${secret}`,
-      },
+    void this.send(user.email, 'Email change requested', './email-change-requested', {
+      link: this.configService.get('FRONTEND_URL'),
     });
   }
 
-  async changeEmail({ secret, email, id }: ChangeEmailInput): Promise<void> {
-    this.logger.debug('UserService.changeEmail: Called');
-    // A failed update rolls back, so the secret stays usable.
-    await this.sequelize.transaction(async (transaction) => {
-      await this.consumeEmailSecret(id, secret, transaction);
-      try {
-        await this.repository.update(id, { email }, transaction);
-      } catch (error) {
-        this.logger.error('Failed to update email:', error.message);
-        throw new Error('Failed to update email');
+  async confirmEmailChange(secret: string): Promise<void> {
+    this.logger.debug('UserService.confirmEmailChange: Called');
+    // A refused change rolls back, so the key, the sessions and the reset keys stay as they were.
+    const previousEmail = await this.sequelize.transaction(async (transaction) => {
+      const change = await this.secretService.consumeEmailChange(secret, transaction);
+      if (!change) {
+        throw new UnauthorizedException('Invalid secret key');
       }
+      try {
+        await this.repository.update(change.userId, { email: change.email }, transaction);
+      } catch (error) {
+        // The unique index decides, also between two confirmations at once.
+        if (error instanceof UniqueConstraintError) {
+          throw new ConflictException('Email already in use');
+        }
+        throw error;
+      }
+      await this.secretService.revokeSecrets(change.userId, 'PASSWORD', transaction);
+      await this.sessions.revokeAll(change.userId, transaction);
+      return change.previousEmail;
     });
+    void this.send(previousEmail, 'Your email address changed', './email-changed', {
+      link: this.configService.get('FRONTEND_URL'),
+    });
+  }
+
+  private async send(to: string, subject: string, template: string, context: { link?: string }) {
+    try {
+      await this.mailerService.sendMail({ to, subject, template, context });
+    } catch (error) {
+      this.logger.warn(`Failed to send the "${subject}" email`, error);
+    }
   }
 
   private async consumeEmailSecret(userId: string, secret: string, transaction: Transaction) {

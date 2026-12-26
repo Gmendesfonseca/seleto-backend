@@ -54,8 +54,24 @@ const { UsersService } = require('../dist/domain/users/users.service.js');
 const app = await NestFactory.createApplicationContext(MailerModule, { logger: ['error'] });
 const mailer = app.get(MailerService);
 const config = { get: (key) => ({ FRONTEND_URL })[key] };
-const secrets = { generateSecret: () => 'secret-123', createSecret: async () => {} };
-const user = { id: 'u1', username: 'jane' };
+const secrets = {
+  generateSecret: () => 'secret-123',
+  createSecret: async () => {},
+  createEmailChange: async () => {},
+  revokeSecrets: async () => {},
+  consumeEmailChange: async () => ({
+    userId: 'u1',
+    email: 'new@example.test',
+    previousEmail: 'jane@example.test',
+  }),
+};
+const bcrypt = require('bcrypt');
+const user = {
+  id: 'u1',
+  username: 'jane',
+  email: 'jane@example.test',
+  password: bcrypt.hashSync('x', 4),
+};
 const users = {
   findByEmail: async (email) => (email === 'jane@example.test' ? user : null),
   create: async () => user,
@@ -79,8 +95,8 @@ const accounts = new UsersService(
   mailer,
   config,
   secrets,
-  { findOne: async ({ id }) => (id ? user : null) },
-  {},
+  { findOne: async () => user, update: async () => user },
+  { revokeAll: async () => {} },
   sequelize,
 );
 
@@ -90,17 +106,23 @@ const decode = (mail) =>
     .replace(/=\n/g, '')
     .replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
 
+// One action may send several emails: each expectation is matched to the one for its recipient.
 async function delivered(name, send, expected) {
   const count = received.length;
   await send();
-  for (let tries = 0; received.length === count && tries < 100; tries++) {
+  for (let tries = 0; received.length < count + expected.length && tries < 100; tries++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  assert.equal(received.length, count + 1, `${name}: no email arrived`);
-  const mail = decode(received.at(-1));
-  for (const text of expected) assert.ok(mail.includes(text), `${name}: "${text}" is missing`);
-  assert.ok(!/undefined|href=""/.test(mail), `${name}: a value is missing`);
-  assert.match(mail, /href="/, `${name}: there is no link`);
+  assert.equal(received.length, count + expected.length, `${name}: an email did not arrive`);
+  const mails = received.slice(count).map(decode);
+  for (const [to, texts, hidden = []] of expected) {
+    const mail = mails.find((candidate) => candidate.split('\n').includes(`To: ${to}`));
+    assert.ok(mail, `${name}: nothing was sent to ${to}`);
+    for (const text of texts) assert.ok(mail.includes(text), `${name}: "${text}" is missing`);
+    for (const text of hidden) assert.ok(!mail.includes(text), `${name}: "${text}" leaked`);
+    assert.ok(!/undefined|href=""/.test(mail), `${name}: a value is missing`);
+    assert.match(mail, /href="/, `${name}: there is no link`);
+  }
   console.log(`ok ${name}`);
 }
 
@@ -120,15 +142,25 @@ const signUp = {
   cpf: '1',
   phone: '1',
 };
-await check('welcome', () => auth.signUp(signUp), ['jane', `href="${FRONTEND_URL}"`]);
-await check('password reset', () => auth.forgotPassword('jane@example.test'), [
-  `href="${FRONTEND_URL}/reset-password/secret-123"`,
+await check('welcome', () => auth.signUp(signUp), [
+  ['first@example.test', ['jane', `href="${FRONTEND_URL}"`]],
 ]);
+await check('password reset', () => auth.forgotPassword('jane@example.test'), [
+  ['jane@example.test', [`href="${FRONTEND_URL}/reset-password/secret-123"`]],
+]);
+// The old address must learn neither the key nor the new address.
+const secretFromOld = ['secret-123', 'new@example.test'];
 await check(
-  'change email',
-  () => accounts.requestChangeEmail({ id: 'u1', email: 'new@example.test' }),
-  [`href="${FRONTEND_URL}/change-email/secret-123"`],
+  'change of email requested',
+  () => accounts.requestEmailChange({ id: 'u1', email: 'new@example.test', password: 'x' }),
+  [
+    ['new@example.test', [`href="${FRONTEND_URL}/change-email/secret-123"`]],
+    ['jane@example.test', ['Email change requested'], secretFromOld],
+  ],
 );
+await check('email changed', () => accounts.confirmEmailChange('secret-123'), [
+  ['jane@example.test', ['Your email address changed'], secretFromOld],
+]);
 
 await app.close();
 server.close();

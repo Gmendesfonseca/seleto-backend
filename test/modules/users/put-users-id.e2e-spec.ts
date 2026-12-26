@@ -81,8 +81,8 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockUpdateResponse);
-      const { username, email } = validUpdateUserData;
-      expect(mockUsersService.update).toHaveBeenCalledWith(userId, { username, email });
+      const { username } = validUpdateUserData;
+      expect(mockUsersService.update).toHaveBeenCalledWith(userId, { username });
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -128,24 +128,21 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       expect(mockUsersService.update).not.toHaveBeenCalled();
     });
 
-    it('should validate email format when provided', async () => {
+    it('should not let an email address through to the service', async () => {
       // Arrange
-      const invalidEmailData = {
-        ...validUpdateUserData,
-        email: 'invalid-email-format',
-      };
+      mockUsersService.update.mockResolvedValue(mockUpdateResponse);
       const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(
         `/users/${userId}`,
-        invalidEmailData,
+        { name: 'Jane', email: 'jane@example.com' },
         testUser,
       );
 
       // Assert
-      expect(response.status).toBe(400);
-      expect(mockUsersService.update).not.toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(mockUsersService.update).toHaveBeenCalledWith(userId, { name: 'Jane' });
     });
 
     it('should validate username type when provided', async () => {
@@ -186,7 +183,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Assert
       expect(response.status).toBe(200);
       const [, forwarded] = mockUsersService.update.mock.calls[0];
-      expect(Object.keys(forwarded).sort()).toEqual(['email', 'username']);
+      expect(Object.keys(forwarded)).toEqual(['username']);
     });
 
     it('should accept partial updates', async () => {
@@ -316,24 +313,6 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body.username).toBe(usernameUpdate.username);
-    });
-
-    it('should update email field', async () => {
-      // Arrange
-      const emailUpdate = { email: faker.internet.email() };
-      mockUsersService.update.mockResolvedValue({ ...mockUpdateResponse, ...emailUpdate });
-      const testUser = authHelper.createTestUser({ id: userId });
-
-      // Act
-      const { response } = await authHelper.authenticatedPut(
-        `/users/${userId}`,
-        emailUpdate,
-        testUser,
-      );
-
-      // Assert
-      expect(response.status).toBe(200);
-      expect(response.body.email).toBe(emailUpdate.email);
     });
 
     it('should update status field', async () => {
