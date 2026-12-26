@@ -31,6 +31,8 @@ jobs:
         run: npm run build
       - name: Compiled app loads
         run: node -e "require('./dist/app.module')"
+      - name: Emails render and are delivered
+        run: npm run test:mail
       - name: Unit tests
         run: npm test -- --json --outputFile=jest-unit.json
       - name: E2E tests

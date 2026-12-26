@@ -82,6 +82,7 @@ describe('AuthService', () => {
       phoneService as unknown as PhoneServiceInterface,
       sequelize as never,
       sessions as never,
+      { get: () => 'https://front.test' } as never,
     );
   });
 
@@ -241,7 +242,7 @@ describe('AuthService', () => {
         to: 'jane@example.com',
         subject: 'Bem vindo ao Seleto!',
         template: 'welcome',
-        context: { username: 'jane' },
+        context: { name: 'jane', link: 'https://front.test' },
       });
     });
 
@@ -329,7 +330,7 @@ describe('AuthService', () => {
         to: 'jane@example.com',
         subject: 'Solicitação de Redefinição de Senha',
         template: 'password-reset',
-        context: { secretKey: 'generated-secret', username: 'jane' },
+        context: { link: 'https://front.test/reset-password/generated-secret' },
       });
     });
 

@@ -31,6 +31,7 @@ MATCHING_ENGINE=rust npm run start:dev
 npm test                  # unit
 npm run test:e2e          # end-to-end, every module plus the IDOR suite
 npm run test:db           # real Postgres and Redis, see below
+npm run test:mail         # after npm run build: every email, sent to a local SMTP server
 npm run openapi:check     # regenerates openapi.json and src/metadata.ts, fails on a diff
 ```
 

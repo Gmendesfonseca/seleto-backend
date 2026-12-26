@@ -2,6 +2,7 @@ import { MailerModule as NestMailer } from '@nestjs-modules/mailer';
 import { Module } from '@nestjs/common';
 import { ReactAdapter } from '@webtre/nestjs-mailer-react-adapter';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { join } from 'node:path';
 
 @Module({
   imports: [
@@ -23,7 +24,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
             : undefined,
         },
         template: {
-          dir: `${process.cwd()}/mailers/templates/`,
+          // Next to the compiled module, wherever the process was started.
+          dir: join(__dirname, 'templates'),
           adapter: new ReactAdapter(),
           options: {
             strict: true,

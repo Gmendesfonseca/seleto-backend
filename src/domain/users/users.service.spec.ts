@@ -206,7 +206,7 @@ describe('UsersService', () => {
         type: 'EMAIL',
         userId: mockUser.id,
       });
-      expect(configService.get).toHaveBeenCalledWith('FRONT_URL');
+      expect(configService.get).toHaveBeenCalledWith('FRONTEND_URL');
       expect(mailerService.sendMail).toHaveBeenCalledWith({
         to: 'new@example.com',
         subject: 'Change your email',

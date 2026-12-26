@@ -15,7 +15,7 @@ describe('reset and activation secrets (real database)', () => {
     http().patch('/auth/reset-password').send({ secretKey, newPassword: 'test-password' });
   const requestKey = async () => {
     await forgot(email).expect(200);
-    return ctx.mails.at(-1)!.context.secretKey;
+    return ctx.mails.at(-1)!.context.link.split('/').at(-1)!;
   };
   // Nothing in the API issues activation secrets yet, so one is written the way it is stored.
   const issueEmailSecret = async (userId: string) => {

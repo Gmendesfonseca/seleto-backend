@@ -105,7 +105,7 @@ describe('refresh token sessions (real database)', () => {
     const first = await signIn(ctx, email);
     const second = await signIn(ctx, email);
     await http().patch('/auth/forgot-password').send({ email }).expect(200);
-    const secretKey = ctx.mails.at(-1)!.context.secretKey;
+    const secretKey = ctx.mails.at(-1)!.context.link.split('/').at(-1)!;
 
     await http()
       .patch('/auth/reset-password')

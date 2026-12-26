@@ -121,7 +121,7 @@ export class UsersService implements UsersServiceInterface {
       subject: 'Change your email',
       template: './change-email',
       context: {
-        link: `${this.configService.get('FRONT_URL')}/change-email/${secret}`,
+        link: `${this.configService.get('FRONTEND_URL')}/change-email/${secret}`,
       },
     });
   }

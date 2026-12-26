@@ -13,7 +13,7 @@ export default function Welcome({ name, link }: Props) {
       </p>
       <p>If you have any questions, feel free to reach out to our support team.</p>
       <p>Best regards,</p>
-      <p>The Team</p>
+      <p>The Seleto team</p>
     </>
   );
 }
