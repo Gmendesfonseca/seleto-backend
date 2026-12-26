@@ -28,10 +28,11 @@ export class SessionService {
   private locked<T>(
     userId: string,
     work: (passwordHash: string | null, transaction: Transaction) => Promise<T>,
+    outer?: Transaction,
   ): Promise<T> {
-    return this.sequelize.transaction(async (transaction) =>
-      work(await this.repository.lockUser(userId, transaction), transaction),
-    );
+    const run = async (transaction: Transaction) =>
+      work(await this.repository.lockUser(userId, transaction), transaction);
+    return outer ? run(outer) : this.sequelize.transaction(run);
   }
 
   /** Returns false when the password changed after it was checked. */
@@ -76,9 +77,11 @@ export class SessionService {
     );
   }
 
-  revokeAll(userId: string): Promise<void> {
-    return this.locked(userId, (_hash, transaction) =>
-      this.repository.revokeUser(userId, new Date(), transaction),
+  revokeAll(userId: string, outer?: Transaction): Promise<void> {
+    return this.locked(
+      userId,
+      (_hash, transaction) => this.repository.revokeUser(userId, new Date(), transaction),
+      outer,
     );
   }
 

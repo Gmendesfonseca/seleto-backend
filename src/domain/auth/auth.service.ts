@@ -111,13 +111,12 @@ export class AuthService implements AuthServiceInterface {
     }
   }
 
+  // Answers the same way whether or not the email is registered.
   async forgotPassword(email: string): Promise<void> {
     this.logger.debug('AuthService.forgotPassword: Called');
 
     const user = await this.usersService.findByEmail(email);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
+    if (!user) return;
 
     const secretKey = this.secretService.generateSecret();
 
@@ -127,12 +126,21 @@ export class AuthService implements AuthServiceInterface {
       userId: user.id,
     });
 
-    await this.mailerService.sendMail({
-      to: email,
-      subject: 'Solicitação de Redefinição de Senha',
-      template: 'password-reset',
-      context: { secretKey, username: user.username },
-    });
+    // Not awaited: the SMTP round trip would tell a registered email apart by its timing.
+    void this.sendPasswordReset(email, secretKey, user.username);
+  }
+
+  private async sendPasswordReset(email: string, secretKey: string, username: string) {
+    try {
+      await this.mailerService.sendMail({
+        to: email,
+        subject: 'Solicitação de Redefinição de Senha',
+        template: 'password-reset',
+        context: { secretKey, username },
+      });
+    } catch (error) {
+      this.logger.warn('Failed to send password reset email', error);
+    }
   }
 
   async checkSecretKey(secretKey: string): Promise<boolean> {
@@ -164,9 +172,17 @@ export class AuthService implements AuthServiceInterface {
 
     const hashedPassword = await this.hashPassword(newPassword);
 
-    await this.usersService.updatePasswordBySecret(secretKey, hashedPassword);
-
-    await this.secretService.deleteSecret(secretKey);
+    // The key is spent only if the password changes and the sessions end with it.
+    await this.sequelize.transaction(async (transaction) => {
+      const userId = await this.secretService.consumeSecret(
+        { secret: secretKey, type: 'PASSWORD' },
+        transaction,
+      );
+      if (!userId) {
+        throw new UnauthorizedException('Invalid secret key');
+      }
+      await this.usersService.updatePassword(userId, hashedPassword, transaction);
+    });
   }
 
   async refreshToken(inputRefreshToken: string): Promise<SignInResponse> {

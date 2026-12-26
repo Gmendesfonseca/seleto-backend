@@ -19,13 +19,13 @@ describe('AuthService', () => {
     findByEmail: jest.fn(),
     findById: jest.fn(),
     create: jest.fn(),
-    updatePasswordBySecret: jest.fn(),
+    updatePassword: jest.fn(),
   };
   const secretService = {
     generateSecret: jest.fn(),
     validateSecret: jest.fn(),
     createSecret: jest.fn(),
-    deleteSecret: jest.fn(),
+    consumeSecret: jest.fn(),
   };
   const jwtService = { sign: jest.fn(), verify: jest.fn() };
   const mailerService = { sendMail: jest.fn() };
@@ -322,15 +322,20 @@ describe('AuthService', () => {
       });
     });
 
-    it('fails for an unknown email without creating a secret', async () => {
+    it('answers for an unknown email as for a known one, without a secret or an email', async () => {
       usersService.findByEmail.mockResolvedValue(null);
 
-      await expect(service.forgotPassword('nobody@example.com')).rejects.toThrow(
-        new NotFoundException('User not found'),
-      );
+      await expect(service.forgotPassword('nobody@example.com')).resolves.toBeUndefined();
 
       expect(secretService.createSecret).not.toHaveBeenCalled();
       expect(mailerService.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('still succeeds when the reset email cannot be sent', async () => {
+      usersService.findByEmail.mockResolvedValue(personUser);
+      mailerService.sendMail.mockRejectedValue(new Error('smtp down'));
+
+      await expect(service.forgotPassword('jane@example.com')).resolves.toBeUndefined();
     });
   });
 
@@ -356,16 +361,32 @@ describe('AuthService', () => {
   });
 
   describe('resetPassword', () => {
-    it('stores the hashed password and consumes the secret', async () => {
+    it('consumes the secret and stores the hashed password in one transaction', async () => {
       secretService.validateSecret.mockResolvedValue(true);
+      secretService.consumeSecret.mockResolvedValue('user-1');
 
       await service.resetPassword('secret-123', 'new-test-password');
 
-      expect(usersService.updatePasswordBySecret).toHaveBeenCalledWith(
-        'secret-123',
-        'hashed:new-test-password',
+      expect(secretService.consumeSecret).toHaveBeenCalledWith(
+        { secret: 'secret-123', type: 'PASSWORD' },
+        tx,
       );
-      expect(secretService.deleteSecret).toHaveBeenCalledWith('secret-123');
+      expect(usersService.updatePassword).toHaveBeenCalledWith(
+        'user-1',
+        'hashed:new-test-password',
+        tx,
+      );
+    });
+
+    it('changes nothing when another request spent the key first', async () => {
+      secretService.validateSecret.mockResolvedValue(true);
+      secretService.consumeSecret.mockResolvedValue(null);
+
+      await expect(service.resetPassword('secret-123', 'new-test-password')).rejects.toThrow(
+        new UnauthorizedException('Invalid secret key'),
+      );
+
+      expect(usersService.updatePassword).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid key without touching the password', async () => {
@@ -376,8 +397,8 @@ describe('AuthService', () => {
       );
 
       expect(bcrypt.hash).not.toHaveBeenCalled();
-      expect(usersService.updatePasswordBySecret).not.toHaveBeenCalled();
-      expect(secretService.deleteSecret).not.toHaveBeenCalled();
+      expect(usersService.updatePassword).not.toHaveBeenCalled();
+      expect(secretService.consumeSecret).not.toHaveBeenCalled();
     });
   });
 
