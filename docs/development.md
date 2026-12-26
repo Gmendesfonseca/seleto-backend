@@ -30,10 +30,17 @@ MATCHING_ENGINE=rust npm run start:dev
 ```bash
 npm test                  # unit
 npm run test:e2e          # end-to-end, every module plus the IDOR suite
+npm run test:db           # real Postgres and Redis, see below
 npm run openapi:check     # regenerates openapi.json and src/metadata.ts, fails on a diff
 ```
 
-The e2e specs, the IDOR suite in `test/security/` included, run real controllers and guards over stubbed repositories; the only run against a real database is the reviewer demo. Counts per run are in the job summary of the [CI workflow](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml).
+The e2e specs, the IDOR suite in `test/security/` included, run real controllers and guards over stubbed repositories. Counts per run are in the job summary of the [CI workflow](https://github.com/Gmendesfonseca/seleto-backend/actions/workflows/ci.yml).
+
+`test:db` needs Redis on `TEST_REDIS_URL` (default `redis://127.0.0.1:6379`) and Postgres on `TEST_DATABASE_URL` (default `postgres://db_user:db_pass@127.0.0.1:5432/db_database_test`). Create that database first. Each suite drops its `public` schema and runs the migrations, so the name must end in `_test`. CI does not run this suite.
+
+## Upgrading
+
+Migrations `...39` and `...40` delete the stored refresh tokens and secrets: users sign in again and request new reset links.
 
 ## Seed a ranked demo vacancy against a running API
 

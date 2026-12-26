@@ -9,6 +9,7 @@ Status values:
 
 - **Mitigated in milestone 4**: fixed by milestone 4 (multi-tenant security).
 - **Mitigated**: already handled before milestone 4.
+- **Mitigated by the session pass**: revocable sessions and the input gaps that followed the ownership pass.
 - **Mitigated by the ownership pass**: ownership enforced on the remaining routes, after milestone 4. Rows
   T-07 to T-11 keep the references they were reported with.
 - **Open**: known, not fixed. Severity is the reviewer's estimate (High, Medium, Low).
@@ -54,13 +55,13 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | --- | --- | --- | --- | --- | --- |
 | E-01 | S | Credential stuffing and brute force on signin, signup, refresh and the password-reset routes | `src/domain/auth/auth.controller.ts:31-71`, `src/shared/throttling/rate-limit.guard.ts:27` | Mitigated in milestone 4: strict 5 requests/min per IP on those routes (`RATE_LIMIT_AUTH_LIMIT`) | n/a |
 | E-02 | D | Request floods from one client | `src/infrastructure/config/limit.module.ts`, `rate-limit.guard.ts:57-70` | Mitigated in milestone 4: 300/min per authenticated user, 60/min per IP when anonymous; `/health` and `/docs` skipped; 429 carries `Retry-After` | n/a |
-| E-03 | D | Throttler counters are in process memory. With N instances the effective limit is N times higher and counters reset on restart | `src/infrastructure/config/limit.module.ts` | Open: needs shared storage (Redis) before running more than one instance | Medium |
-| E-04 | D | `trust proxy` is not set, so behind a load balancer `req.ip` is the proxy address and every anonymous client shares one budget (or, if enabled carelessly, `X-Forwarded-For` becomes spoofable) | `src/main.ts` (no `trust proxy`), `rate-limit.guard.ts:23` | Open: configure the proxy hop count when deploying | Medium |
+| E-03 | D | Throttler counters were in process memory, so N instances multiplied the limit and a restart reset it | `src/shared/throttling/redis-throttler.storage.ts` | Mitigated by the session pass: counters are shared through Redis; while Redis is down each instance counts on its own | n/a |
+| E-04 | D | Behind a load balancer `req.ip` is the proxy address, so every anonymous client shares one budget; trusting too many hops makes `X-Forwarded-For` spoofable | `src/infrastructure/config/trust-proxy.ts` | Mitigated by the session pass: `TRUST_PROXY_HOPS`, default 0. It must be set to the real hop count when deploying | n/a |
 | E-05 | D | Match recompute for a vacancy is synchronous inside the request: a large candidate pool ties up the request and the database | `src/domain/matching/matching.service.ts:40-60` | Open | Medium |
-| E-06 | T | Mass assignment: `ValidationPipe` has no `whitelist` or `forbidNonWhitelisted`, and some handlers take `any` bodies, so unexpected fields reach services and models | `src/main.ts:26-30`, `src/domain/templates/process-template.controller.ts:73` | Open (owner fields are now dropped from update bodies; the rest still passes) | Medium |
+| E-06 | T | Mass assignment: unexpected body fields reached services and models | `src/infrastructure/config/validation-pipe.ts` | Mitigated by the session pass: the request is whitelisted and `PUT /users/:id` accepts name, username and email only. Fields a DTO declares are not all type-checked | n/a |
 | E-07 | I | CORS defaults to `*` with `credentials: true`, and a rejected origin raises an error (500) instead of a clean refusal. Tokens travel in a header, not a cookie, which limits the impact | `src/main.ts:16-17`, `src/main.ts:44-65` | Open | Low |
 | E-08 | I | Swagger UI at `/docs` is public in every environment and lists all routes and schemas | `src/main.ts:33` | Open | Low |
-| E-09 | D | `/health` requires a JWT (`@Authorized()`), so load balancers and orchestrators cannot probe it anonymously | `src/infrastructure/health/health.controller.ts:22` | Open | Low |
+| E-09 | D | `/health` required a JWT, so probes could not reach it | `src/infrastructure/health/health.controller.ts` | Mitigated by the session pass: public, answers only up or down | n/a |
 | E-10 | I | Missing security headers: `helmet()` is applied | `src/main.ts:35` | Mitigated | n/a |
 
 ### TB2: Anonymous to authenticated session
@@ -68,17 +69,17 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | ID | STRIDE | Threat | Reference | Status | Severity |
 | --- | --- | --- | --- | --- | --- |
 | A-01 | S | Forged or tampered JWT. Tokens are verified with `JWT_SECRET` (required by the config schema). The rate limiter also verifies the token before using its subject as a key, so a forged token cannot rotate the tracker key | `src/domain/auth/guard/auth.guard.ts:46`, `rate-limit.guard.ts:73-86`, `src/infrastructure/config/config.module.ts:79` | Mitigated | n/a |
-| A-02 | S | Access and refresh tokens were interchangeable. They now carry a `typ` claim, the guard accepts only `access` and `/auth/refresh` only `refresh`. Both still share one signing secret, so a separate refresh secret would be stronger, and refresh tokens are still not stored or revoked (A-03) | `src/domain/auth/auth.service.ts:79`, `:213`, `src/domain/auth/guard/auth.guard.ts:46` | Interchangeability fixed; shared secret remains | High |
-| A-03 | S/R | No revocation: `logout` is a no-op, refresh tokens are never stored or rotated (the refresh-token and password-reset repositories exist but nothing calls them), refresh does not detect reuse, and a password reset does not invalidate issued tokens | `src/domain/auth/auth.service.ts:293-298`, `src/domain/auth/auth.module.ts:50-57` | Open | High |
-| A-04 | S | Sign-in issues a 1 day access token while the response reports `expiresIn: 3600`; refresh issues 1 hour. The TODO says the expiry is meant to go away | `src/domain/auth/auth.service.ts:78-80`, `:251-253` | Open | Low |
-| A-05 | S | Password reset secret has no expiry: the `secrets` row stores the value in plain text with no expiry column, so a leaked or old email link works until used. Strict rate limiting (milestone 4) now bounds guessing, and the secret is 128 bits of randomness | `src/domain/secret/secret.service.ts:20-27,45`, `src/domain/secret/secret.model.ts` | Open (guessing mitigated in milestone 4) | Medium |
+| A-02 | S | Access and refresh tokens were interchangeable. They carry a `typ` claim, the guard accepts only `access` and `/auth/refresh` only `refresh`. Both still share one signing secret, so a separate refresh secret would be stronger | `src/domain/auth/auth.service.ts`, `src/domain/auth/guard/auth.guard.ts` | Interchangeability fixed; shared secret remains | Medium |
+| A-03 | S/R | No revocation: logout did nothing, refresh tokens were reusable and a password reset left them valid | `src/domain/auth/sessions/session.service.ts` | Mitigated by the session pass: hashed, rotating refresh tokens revoked on reuse, logout, password reset and account deletion. A replay inside the 10 s grace window is accepted, and an access token stays valid up to 15 minutes after revocation | n/a |
+| A-04 | S | Sign-in issued a 1 day access token while reporting `expiresIn: 3600` | `src/domain/auth/auth.service.ts` | Mitigated by the session pass: 15 minutes, reported as such | n/a |
+| A-05 | S | Password reset and activation secrets had no expiry, were stored in plain text, and `POST /users` did not check them | `src/domain/secret/secret.service.ts` | Mitigated by the session pass: hashed, expiring, single use and checked | n/a |
 | A-06 | S | `JWT_SECRET` handling: any non-empty string passes validation (no minimum length), `.env.example` ships a trivial value, one secret signs both token types, and there is no key id or rotation path | `src/infrastructure/config/config.module.ts:79`, `.env.example` | Open | Medium |
-| A-07 | I | Account enumeration: forgot-password answers 404 for an unknown email, signup answers 409 for a known one, and signin skips the bcrypt comparison for an unknown email (timing difference) | `src/domain/auth/auth.service.ts:158`, `:111`, `:38-41` | Open | Medium |
+| A-07 | I | Account enumeration: signup answers 409 for a taken email, username, CNPJ or CPF, and signin skips the bcrypt comparison for an unknown email (timing difference) | `src/domain/auth/auth.service.ts` | Partly mitigated: forgot-password answers the same for unknown emails | Medium |
 | A-08 | S | No password policy: signup and reset accept any non-empty string; the email field is not validated as an email | `src/domain/auth/dto/signup.dto.ts:11-18`, `src/domain/auth/dto/reset-password.dto.ts:8` | Open | Medium |
 | A-09 | I | Plain-text credentials in debug logs: the signin and signup controllers log the whole DTO, including the password, and `.env.example` enables the debug level | `src/domain/auth/auth.controller.ts:35`, `:45`, `.env.example` | Mitigated in milestone 4 (the controllers log no DTO; a unit test asserts the password never reaches the logger) | High |
 | A-10 | I | `console.error(e)` on every invalid token prints stack traces and lets a client fill logs | `src/domain/auth/guard/auth.guard.ts:52` | Open | Low |
-| A-11 | T | Signup with a duplicate CNPJ returns 500. The user and its profile are written in one transaction, so the failed attempt leaves nothing behind and can be retried | `src/domain/auth/auth.service.ts` (`signUp`) | Partly mitigated: the status code is still 500 | Low |
-| A-12 | T | A model maps `created_at` incorrectly (the `created_at` model bug), so timestamps can be wrong or missing | models using `createdAt` columns, for example `src/domain/matching` and `src/domain/applications/application.model.ts:53` | Open | Low |
+| A-11 | T | Signup with a duplicate CNPJ, CPF or username returned 500 | `src/domain/auth/auth.service.ts` (`signUp`) | Mitigated by the session pass: 409, also between racing requests | n/a |
+| A-12 | T | Permission and role models declared timestamp attributes that left the columns empty, so inserts failed | `src/domain/roles/role.model.ts`, `src/domain/permissions/permission.model.ts` | Mitigated by the session pass | n/a |
 | A-13 | S | `AppModule` provides a bare `JwtService` without the secret configuration. It is unused today but would sign or verify with no key if injected by mistake | `src/app.module.ts:62` | Open | Low |
 
 ### TB3: Authenticated user to tenant data
@@ -107,7 +108,7 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 | --- | --- | --- | --- | --- | --- |
 | D-01 | I | SQL injection: all data access goes through Sequelize models and bound parameters | `src/domain/**/repositories` | Mitigated (not exhaustively reviewed) | n/a |
 | D-02 | I | Passwords are stored as bcrypt hashes with 12 rounds | `src/domain/auth/auth.service.ts:278-281` | Mitigated | n/a |
-| D-03 | D | Welcome email failure is swallowed, but a failed reset email in forgot-password propagates as a 500 | `src/domain/auth/auth.service.ts:134-143`, `:168-174` | Open | Low |
+| D-03 | D | A failed welcome email is swallowed; a failed reset email used to surface as a 500 | `src/domain/auth/auth.service.ts` | Mitigated by the session pass | n/a |
 
 ### TB5: Operator, CI and git history
 
@@ -119,20 +120,21 @@ Request pipeline (global guards run in module import order, see `src/app.module.
 
 | Status | Count |
 | --- | --- |
-| Mitigated in milestone 4 | 8 |
+| Mitigated in milestone 4 | 9 |
 | Mitigated (pre-existing) | 4 |
 | Mitigated by the ownership pass | 7 |
-| Open | 23 |
+| Mitigated by the session pass | 10 |
+| Open or partly mitigated | 12 |
 
 Open items by severity:
 
 | Severity | Count |
 | --- | --- |
-| High | 4 |
-| Medium | 10 |
-| Low | 9 |
+| High | 1 |
+| Medium | 6 |
+| Low | 5 |
 
 The milestone 4 rate-limit design is documented in `src/shared/throttling/rate-limit.guard.ts`: authenticated
 requests are keyed by the verified JWT subject, anonymous requests by IP, and the strict per-IP limit is
-declared with `@StrictRateLimit()`. Limits are read from `RATE_LIMIT_TTL_MS`, `RATE_LIMIT_USER_LIMIT`,
+declared with `@StrictRateLimit()`. Counters are shared through Redis. Limits are read from `RATE_LIMIT_TTL_MS`, `RATE_LIMIT_USER_LIMIT`,
 `RATE_LIMIT_ANONYMOUS_LIMIT` and `RATE_LIMIT_AUTH_LIMIT`.

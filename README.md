@@ -118,6 +118,14 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 - Swagger UI is served at `/docs` when the API is running (outside the `api/v1` prefix).
 - `openapi.json` is committed at the repo root. CI runs `npm run openapi:check`, which regenerates it and `src/metadata.ts` and fails if either differs from what is committed.
 
+## Sessions
+
+Sign-in returns an access token (15 minutes) and a refresh token (7 days). Every `POST /auth/refresh` returns a new pair and retires the refresh token it was given; only its hash is stored. A retired token that comes back more than 10 seconds later revokes its whole session. Within those 10 seconds it is honoured, so two browser tabs refreshing at once both stay signed in; a thief replaying a token inside the window is not detected until the next replay.
+
+Logout ends one session; a password reset and account deletion end all of the user's. None of them recalls an access token already issued: it stays valid until it expires, at most 15 minutes later.
+
+Password reset keys last 1 hour, email secrets 24 hours; each works once and is stored hashed.
+
 ## Pagination
 
 The application lists (`/applications`, `/vacancies/:id/applications`, `/applicants/:applicantId/applications`), the vacancy lists (`/vacancies`, `/vacancies/published`), `/steps` and `/addresses` answer `{ data, meta }` and take `page` and `limit`. The page size is 30 by default, which is also the maximum, so a client that does not page gets as many rows as one request can return; a larger value is rejected with 400. `meta.total` counts every match, not only the page. The ranking UI reads the first vacancy of the list and the demo scripts read the first page of a vacancy's applications, so the first page covers both.
@@ -130,8 +138,8 @@ A modular NestJS monolith. Each business area under `src/domain/` (vacancies, st
 |---|---|
 | Runtime | Node.js, NestJS 11 (SWC builder) |
 | Relational data | PostgreSQL 15 via Sequelize, versioned migrations in `migrations/` |
-| Cache / queue | Redis 7, used by the health check; notifications go over SQS (see Async notifications) |
-| Protection | Global rate limiting (Nest throttler guard), guard-based authorization |
+| Cache / queue | Redis 7, holds the shared rate limit counters; notifications go over SQS (see Async notifications) |
+| Protection | Global rate limiting (Nest throttler guard), guard-based authorization, whitelisted request bodies |
 | Ops | Health check module, Docker Compose for local stack |
 
 ## Async notifications
@@ -190,13 +198,10 @@ What the tenant checks cover and what they do not is spelled out here; the secti
 
 The full list, with severity and file references, is in the [threat model](docs/security/threat-model.md). The most important open items:
 
-- **Auth tokens:** access and refresh tokens are told apart by a `typ` claim (`access` / `refresh`), but refresh tokens are never stored or revoked, logout is a no-op, and a password reset does not invalidate sessions.
+- **Access tokens outlive a logout** by up to 15 minutes: they are stateless, and other services verify them without asking this API (see [Sessions](#sessions)). Both token types still share one signing secret.
+- **No password policy**, and signup still tells whether an email, username, CNPJ or CPF is taken (409).
+- Nothing in the API issues an account activation secret yet; `POST /users` checks one.
 - **Roles and permissions** are not wired: the `/roles` handlers read no input and nothing enforces a permission. Access is decided by ownership only.
-- `GET /vacancy-templates` and `GET /steps/template/:templateId` answer 500 on a real database (they query columns that do not exist).
-- Signup with a duplicate CNPJ returns 500 instead of 409.
-- `/health` requires auth.
-- The permission, role and vacancy-template models declare `created_at`/`updated_at` columns, which causes notNull errors on insert.
-- The rate limiter keeps counters in memory, so several instances don't share a budget.
 - `GET /competences` is not paginated, and a concurrent duplicate competence name returns 500 instead of 409.
 - Match scores are not recomputed when a candidate's competences change, and the recompute on requirement change runs synchronously.
 - The OpenAPI document marks `minScore` on best-candidates as required, but it is optional.
@@ -206,8 +211,8 @@ The full list, with severity and file references, is in the [threat model](docs/
 This is the honest v1 baseline the evolution log starts from:
 
 - No OpenAPI/Swagger contract (added in the 2026-11 OpenAPI milestone, see the log).
-- The e2e specs, the IDOR suite included, run over stubbed repositories; the only run against a real database is the reviewer demo.
-- Auth hardening is pending: both token types still share one signing secret (a separate refresh secret would be stronger), password-reset secrets do not expire, and forgot-password reveals whether an email exists.
+- The e2e specs, the IDOR suite included, run over stubbed repositories. `npm run test:db` runs the session, signup and schema paths against Postgres, but CI does not run it.
+- Both token types share one signing secret (a separate refresh secret would be stronger).
 
 ## Evolution log
 
@@ -225,6 +230,7 @@ This is the honest v1 baseline the evolution log starts from:
 | 2026-12 | Notifications strangler, end (M10): the relay sends to SQS only; the BullMQ consumer, queue and the backend `processed_events` table are deleted, and the trace now crosses SQS into the Elixir service. See ADR 0005 | The parity window proved the Elixir emails identical; keeping a second sender and a second dedup table only added code to maintain | two senders → one (Elixir); `NOTIFICATIONS_OWNER` and 3 BullMQ packages removed; `demo-smoke.sh` asserts one email from `elixir` and one Jaeger trace spanning both services |
 | 2026-12 | Live application status: the Elixir service pushes `application_status_changed` over Phoenix Channels (JWT auth, company topic, broadcast after commit), the ranking shows a Status column that updates in place, and `step_changed` carries `companyId` and `personId`. See ADR 0006 | Recruiters had to reload to see a step move; the service already saw every change | status visible after reload → pushed in place; `demo-smoke.sh` checks the broadcast and a refused foreign join, `demo-chaos.sh` kills the notifications container mid-flight and checks one email per outbox id |
 | 2026-12 | Access and refresh tokens are no longer interchangeable: `typ` claim set at signing, the auth guard accepts only `access`, `/auth/refresh` accepts only `refresh` | A stolen refresh token granted 7 days of API access, and an access token could be sent to `/auth/refresh` to mint new sessions | Refresh token on a protected route: 200 → 401; access token at `/auth/refresh`: 200 → 401; tokens without `typ` are rejected, so sessions issued before this change must sign in again |
+| 2026-12 | Revocable sessions and closed input gaps: hashed, rotating refresh tokens; expiring single-use secrets; request whitelist; public `/health`; Redis-backed rate limit | Logout did nothing, a reset left every token valid, and undeclared body fields reached the models | refresh token reusable for 7 days → single use, revocable; access token 1 day → 15 minutes; sessions issued before this change must sign in again |
 
 Archive: pre-2026 planning documents are kept in [`docs/archive`](docs/archive) for history only.
 
