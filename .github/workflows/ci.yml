@@ -119,6 +119,8 @@ jobs:
         run: scripts/demo-marketplace.sh
       - name: Release the escrow and check the ledger, including a kill and restart
         run: scripts/demo-ledger.sh
+      - name: Pay out, dispute and refund escrows
+        run: scripts/demo-payouts.sh
       - name: Kill the notifications service mid-flight
         run: scripts/demo-chaos.sh
       - name: Install the browser for the UI test
