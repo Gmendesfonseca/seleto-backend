@@ -12,6 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { MailerService } from '@nestjs-modules/mailer';
 import { SecretServiceInterface } from 'src/domain/secret/interface/secret.service.interface';
+import { SessionService } from 'src/domain/auth/sessions/session.service';
 
 @Injectable()
 export class UsersService implements UsersServiceInterface {
@@ -22,6 +23,7 @@ export class UsersService implements UsersServiceInterface {
     private readonly configService: ConfigService,
     private readonly secretService: SecretServiceInterface,
     private readonly repository: UserRepositoryInterface,
+    private readonly sessions: SessionService,
   ) {}
 
   async findById(id: string): Promise<UserInterface | null> {
@@ -80,6 +82,7 @@ export class UsersService implements UsersServiceInterface {
     await this.repository.update(id, {
       password: hashedPassword,
     });
+    await this.sessions.revokeAll(id);
 
     this.logger.debug(`Password updated successfully for user: ${id}`);
   }
@@ -154,5 +157,6 @@ export class UsersService implements UsersServiceInterface {
   async delete(id: string): Promise<void> {
     this.logger.debug('UserService.remove: Called');
     await this.repository.delete(id);
+    await this.sessions.revokeAll(id);
   }
 }

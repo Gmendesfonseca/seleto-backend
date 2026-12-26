@@ -19,6 +19,7 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:db": "jest --config ./test/jest-db.json",
     "openapi:metadata": "ts-node -T scripts/generate-swagger-metadata.ts",
     "openapi:export": "ts-node -T -r tsconfig-paths/register scripts/export-openapi.ts",
     "openapi:check": "npm run openapi:metadata && npm run openapi:export && git diff --exit-code -- src/metadata.ts openapi.json",

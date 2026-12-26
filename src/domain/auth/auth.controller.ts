@@ -84,7 +84,7 @@ export class AuthController {
     this.logger.debug('Logout: called');
     const userId = request.auth?.sub;
     if (userId) {
-      await this.service.logout(userId);
+      await this.service.logout(userId, request.auth.sid);
     }
   }
 }

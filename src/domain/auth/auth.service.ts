@@ -11,6 +11,7 @@ import { UserInterface, UsersServiceInterface } from '../users/interfaces';
 import { SecretServiceInterface } from '../secret/interface/secret.service.interface';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { CompanyServiceInterface } from '../companies/interfaces/company.service.interface';
 import { PersonServiceInterface } from '../persons/interfaces/person.service.interface';
 import { TokenType, UserType } from 'src/shared/utils/constants';
@@ -18,6 +19,10 @@ import { PhoneServiceInterface, PhoneType } from '../phones';
 import { Jwt } from 'src/shared/interfaces';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
+import { IssuedToken, SessionService } from './sessions/session.service';
+
+const ACCESS_TOKEN_SECONDS = 15 * 60;
+const REFRESH_TOKEN_SECONDS = 7 * 24 * 60 * 60;
 
 @Injectable()
 export class AuthService implements AuthServiceInterface {
@@ -32,6 +37,7 @@ export class AuthService implements AuthServiceInterface {
     private readonly personService: PersonServiceInterface,
     private readonly phoneService: PhoneServiceInterface,
     @InjectConnection() private readonly sequelize: Sequelize,
+    private readonly sessions: SessionService,
   ) {}
 
   async signIn(email: string, password: string): Promise<SignInResponse> {
@@ -47,7 +53,11 @@ export class AuthService implements AuthServiceInterface {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.buildSession(user, '1d'); // TODO: remove expiration time
+    const { response, issued } = await this.buildSession(user, randomUUID());
+    if (!(await this.sessions.open(user.id, user.password, issued))) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    return response;
   }
 
   async signUp({
@@ -164,7 +174,7 @@ export class AuthService implements AuthServiceInterface {
 
     try {
       const decoded = this.jwtService.verify<Jwt>(inputRefreshToken);
-      if (decoded.typ !== TokenType.REFRESH) {
+      if (decoded.typ !== TokenType.REFRESH || !decoded.sid) {
         throw new UnauthorizedException('Invalid refresh token');
       }
 
@@ -172,7 +182,11 @@ export class AuthService implements AuthServiceInterface {
       if (!user) {
         throw new UnauthorizedException('Invalid refresh token');
       }
-      return await this.buildSession(user, '1h');
+      const { response, issued } = await this.buildSession(user, decoded.sid);
+      if (!(await this.sessions.rotate(user.id, inputRefreshToken, issued))) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+      return response;
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
@@ -180,9 +194,9 @@ export class AuthService implements AuthServiceInterface {
 
   private async buildSession(
     user: UserInterface,
-    accessTokenTtl: '1d' | '1h',
-  ): Promise<SignInResponse> {
-    const payload = { sub: user.id, username: user.username } as Jwt;
+    sessionId: string,
+  ): Promise<{ response: SignInResponse; issued: IssuedToken }> {
+    const payload = { sub: user.id, username: user.username, sid: sessionId } as Jwt;
 
     if (user.type === UserType.COMPANY) {
       const company = await this.companyService.findByUserId(user.id);
@@ -210,23 +224,34 @@ export class AuthService implements AuthServiceInterface {
       master: false,
     };
 
+    const accessToken = this.jwtService.sign(
+      { ...payload, typ: TokenType.ACCESS },
+      { expiresIn: ACCESS_TOKEN_SECONDS },
+    );
+    const refreshToken = this.jwtService.sign(
+      // jti keeps two tokens signed within the same second distinct.
+      { ...payload, typ: TokenType.REFRESH, jti: randomUUID() },
+      { expiresIn: REFRESH_TOKEN_SECONDS },
+    );
+
     return {
-      accessToken: this.jwtService.sign(
-        { ...payload, typ: TokenType.ACCESS },
-        { expiresIn: accessTokenTtl },
-      ),
-      refreshToken: this.jwtService.sign(
-        { ...payload, typ: TokenType.REFRESH },
-        { expiresIn: '7d' },
-      ),
-      expiresIn: 3600,
-      user: {
-        id: user.id,
-        username: user.username,
-        profileId: payload.profileId,
-        email: user.email,
-        type: user.type,
-        status: user.status || 'ACTIVE',
+      issued: {
+        token: refreshToken,
+        sessionId,
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_SECONDS * 1000),
+      },
+      response: {
+        accessToken,
+        refreshToken,
+        expiresIn: ACCESS_TOKEN_SECONDS,
+        user: {
+          id: user.id,
+          username: user.username,
+          profileId: payload.profileId,
+          email: user.email,
+          type: user.type,
+          status: user.status || 'ACTIVE',
+        },
       },
     };
   }
@@ -251,10 +276,8 @@ export class AuthService implements AuthServiceInterface {
     return bcrypt.compare(password, hash);
   }
 
-  async logout(userId: string): Promise<void> {
+  async logout(userId: string, sessionId?: string): Promise<void> {
     this.logger.debug('AuthService.logout: Called', { userId });
-    // In a stateless JWT implementation, logout is typically handled on the client side
-    // by removing the token. However, we can add token blacklisting or other mechanisms
-    // if needed in the future. For now, this is a no-op that allows the endpoint to exist.
+    if (sessionId) await this.sessions.revoke(userId, sessionId);
   }
 }

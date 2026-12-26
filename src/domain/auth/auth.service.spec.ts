@@ -33,6 +33,7 @@ describe('AuthService', () => {
   const personService = { findByUserId: jest.fn(), create: jest.fn() };
   const phoneService = { create: jest.fn() };
   const tx = {};
+  const sessions = { open: jest.fn(), rotate: jest.fn(), revoke: jest.fn() };
   const sequelize = { transaction: jest.fn() };
 
   let service: AuthService;
@@ -65,8 +66,10 @@ describe('AuthService', () => {
       async (value: string, hash: string) => hash === `hashed:${value}`,
     );
     jwtService.sign.mockImplementation(
-      (_payload: unknown, options: { expiresIn: string }) => `token-${options.expiresIn}`,
+      (_payload: unknown, options: { expiresIn: number }) => `token-${options.expiresIn}`,
     );
+    sessions.open.mockResolvedValue(true);
+    sessions.rotate.mockResolvedValue(true);
 
     service = new AuthService(
       jwtService as unknown as JwtService,
@@ -77,6 +80,7 @@ describe('AuthService', () => {
       personService as unknown as PersonServiceInterface,
       phoneService as unknown as PhoneServiceInterface,
       sequelize as never,
+      sessions as never,
     );
   });
 
@@ -98,18 +102,18 @@ describe('AuthService', () => {
       };
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         1,
-        { ...expectedPayload, typ: 'access' },
-        { expiresIn: '1d' },
+        { ...expectedPayload, sid: expect.any(String), typ: 'access' },
+        { expiresIn: 900 },
       );
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         2,
-        { ...expectedPayload, typ: 'refresh' },
-        { expiresIn: '7d' },
+        { ...expectedPayload, sid: expect.any(String), typ: 'refresh', jti: expect.any(String) },
+        { expiresIn: 604800 },
       );
       expect(result).toEqual({
-        accessToken: 'token-1d',
-        refreshToken: 'token-7d',
-        expiresIn: 3600,
+        accessToken: 'token-900',
+        refreshToken: 'token-604800',
+        expiresIn: 900,
         user: {
           id: 'user-1',
           username: 'jane',
@@ -134,7 +138,7 @@ describe('AuthService', () => {
           profileId: 'company-1',
           profile: company,
         }),
-        { expiresIn: '1d' },
+        { expiresIn: 900 },
       );
       expect(result.user.profileId).toBe('company-1');
     });
@@ -379,7 +383,7 @@ describe('AuthService', () => {
 
   describe('refreshToken', () => {
     it('issues a new session for the user in the refresh token', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'user-1', typ: 'refresh' });
+      jwtService.verify.mockReturnValue({ sub: 'user-1', typ: 'refresh', sid: 's-1' });
       usersService.findById.mockResolvedValue(personUser);
       personService.findByUserId.mockResolvedValue(person);
 
@@ -395,17 +399,17 @@ describe('AuthService', () => {
           profileId: 'person-1',
           companyId: null,
         }),
-        { expiresIn: '1h' },
+        { expiresIn: 900 },
       );
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({ typ: 'refresh' }),
-        { expiresIn: '7d' },
+        { expiresIn: 604800 },
       );
       expect(result).toEqual({
-        accessToken: 'token-1h',
-        refreshToken: 'token-7d',
-        expiresIn: 3600,
+        accessToken: 'token-900',
+        refreshToken: 'token-604800',
+        expiresIn: 900,
         user: {
           id: 'user-1',
           username: 'jane',
@@ -418,7 +422,7 @@ describe('AuthService', () => {
     });
 
     it.each([['access'], [undefined]])('rejects a token whose type is %s', async (typ) => {
-      jwtService.verify.mockReturnValue({ sub: 'user-1', typ });
+      jwtService.verify.mockReturnValue({ sub: 'user-1', typ, sid: 's-1' });
 
       await expect(service.refreshToken('wrong-type')).rejects.toThrow(
         new UnauthorizedException('Invalid refresh token'),
@@ -426,6 +430,20 @@ describe('AuthService', () => {
 
       expect(usersService.findById).not.toHaveBeenCalled();
       expect(jwtService.sign).not.toHaveBeenCalled();
+    });
+
+    it('rejects a token without a session, or one its session refuses', async () => {
+      jwtService.verify.mockReturnValueOnce({ sub: 'user-1', typ: 'refresh' });
+      await expect(service.refreshToken('no-session')).rejects.toThrow(UnauthorizedException);
+
+      jwtService.verify.mockReturnValue({ sub: 'user-1', typ: 'refresh', sid: 's-1' });
+      usersService.findById.mockResolvedValue(personUser);
+      personService.findByUserId.mockResolvedValue(person);
+      sessions.rotate.mockResolvedValue(false);
+
+      await expect(service.refreshToken('replayed')).rejects.toThrow(
+        new UnauthorizedException('Invalid refresh token'),
+      );
     });
 
     it('rejects a token that fails verification', async () => {
@@ -441,7 +459,7 @@ describe('AuthService', () => {
     });
 
     it('rejects a token whose user no longer exists', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'ghost', typ: 'refresh' });
+      jwtService.verify.mockReturnValue({ sub: 'ghost', typ: 'refresh', sid: 's-1' });
       usersService.findById.mockResolvedValue(null);
 
       await expect(service.refreshToken('orphan')).rejects.toThrow(
@@ -452,7 +470,7 @@ describe('AuthService', () => {
     });
 
     it('reports a missing profile as an invalid refresh token', async () => {
-      jwtService.verify.mockReturnValue({ sub: 'user-2', typ: 'refresh' });
+      jwtService.verify.mockReturnValue({ sub: 'user-2', typ: 'refresh', sid: 's-1' });
       usersService.findById.mockResolvedValue(companyUser);
       companyService.findByUserId.mockResolvedValue(null);
 
@@ -463,10 +481,16 @@ describe('AuthService', () => {
   });
 
   describe('logout', () => {
-    it('completes without side effects for a stateless session', async () => {
-      await expect(service.logout('user-1')).resolves.toBeUndefined();
+    it('revokes the session named by the access token', async () => {
+      await service.logout('user-1', 's-1');
 
-      expect(jwtService.sign).not.toHaveBeenCalled();
+      expect(sessions.revoke).toHaveBeenCalledWith('user-1', 's-1');
+    });
+
+    it('has nothing to revoke for a token without a session', async () => {
+      await service.logout('user-1');
+
+      expect(sessions.revoke).not.toHaveBeenCalled();
     });
   });
 });

@@ -24,8 +24,17 @@ export class RefreshToken extends Model<RefreshToken> {
   @BelongsTo(() => User)
   user: Relation<User>;
 
-  @Column({ type: DataType.STRING(500), allowNull: false, unique: true })
-  token: string;
+  @Column({ type: DataType.STRING(64), allowNull: false, unique: true })
+  tokenHash: string;
+
+  @Column({ type: DataType.UUID, allowNull: false })
+  sessionId: string;
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  rotatedAt: Date | null;
+
+  @Column({ type: DataType.DATE, allowNull: true })
+  revokedAt: Date | null;
 
   @Column({ type: DataType.DATE, allowNull: false, field: 'expires_at' })
   expiresAt: DateTime;

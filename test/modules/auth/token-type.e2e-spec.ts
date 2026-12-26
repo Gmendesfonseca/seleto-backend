@@ -14,6 +14,7 @@ import { SecretServiceInterface } from '../../../src/domain/secret/interface/sec
 import { CompanyServiceInterface } from '../../../src/domain/companies/interfaces/company.service.interface';
 import { PersonServiceInterface } from '../../../src/domain/persons/interfaces/person.service.interface';
 import { PhoneServiceInterface } from '../../../src/domain/phones';
+import { SessionService } from '../../../src/domain/auth/sessions/session.service';
 import { authGuardProvider } from '../../helpers/auth-guard.provider';
 import { expectUnauthorizedResponse } from '../../helpers/auth-helper';
 
@@ -54,6 +55,10 @@ describe('Access and refresh tokens are not interchangeable (e2e)', () => {
         },
         { provide: PhoneServiceInterface, useValue: {} },
         { provide: getConnectionToken(), useValue: {} },
+        {
+          provide: SessionService,
+          useValue: { open: jest.fn(async () => true), rotate: jest.fn(async () => true) },
+        },
       ],
     }).compile();
 

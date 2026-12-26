@@ -18,5 +18,5 @@ export abstract class AuthServiceInterface {
   abstract checkSecretKey(secretKey: string): Promise<boolean>;
   abstract resetPassword(secretKey: string, newPassword: string): Promise<void>;
   abstract refreshToken(refreshToken: string): Promise<any>;
-  abstract logout(userId: string): Promise<void>;
+  abstract logout(userId: string, sessionId?: string): Promise<void>;
 }

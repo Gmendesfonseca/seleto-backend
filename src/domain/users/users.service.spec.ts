@@ -6,6 +6,7 @@ import { UsersService } from './users.service';
 import { UserRepositoryInterface } from './interfaces';
 import { User } from './user.model';
 import { SecretServiceInterface } from '../secret/interface/secret.service.interface';
+import { SessionService } from '../auth/sessions/session.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -43,6 +44,7 @@ describe('UsersService', () => {
         },
         { provide: ConfigService, useValue: configService },
         { provide: MailerService, useValue: mailerService },
+        { provide: SessionService, useValue: { revokeAll: jest.fn() } },
         {
           provide: SecretServiceInterface,
           useValue: {

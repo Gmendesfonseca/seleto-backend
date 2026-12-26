@@ -1,55 +1,48 @@
 import { RefreshTokenSequelizeRepository } from './refresh-token.sequelize.repository';
 import { RefreshToken } from '../models/refresh-token.model';
+import { User } from '../../users/user.model';
 
 describe('RefreshTokenSequelizeRepository', () => {
-  const model = {
-    create: jest.fn(),
-    findOne: jest.fn(),
-    findAll: jest.fn(),
-    destroy: jest.fn(),
-  };
+  const model = { create: jest.fn(), update: jest.fn(), destroy: jest.fn() };
+  const users = { findOne: jest.fn() };
+  const tx = { LOCK: { UPDATE: 'UPDATE' } } as never;
+  const at = new Date('2030-01-01T00:00:00Z');
   let repository: RefreshTokenSequelizeRepository;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    repository = new RefreshTokenSequelizeRepository(model as unknown as typeof RefreshToken);
+    repository = new RefreshTokenSequelizeRepository(
+      model as unknown as typeof RefreshToken,
+      users as unknown as typeof User,
+    );
   });
 
-  it('persists the owner in the user_id column', async () => {
-    const expiresAt = new Date('2030-01-01T00:00:00Z');
-    model.create.mockResolvedValue({ id: 't-1' });
+  it('persists the owner in the user_id column and never a plain token', async () => {
+    await repository.create(
+      { userId: 'user-1', sessionId: 's-1', tokenHash: 'hash', expiresAt: at },
+      tx,
+    );
 
-    await repository.create('user-1', 'token-value', expiresAt);
-
-    expect(model.create).toHaveBeenCalledWith({
-      user_id: 'user-1',
-      token: 'token-value',
-      expiresAt,
-    });
+    expect(model.create).toHaveBeenCalledWith(
+      { user_id: 'user-1', sessionId: 's-1', tokenHash: 'hash', expiresAt: at },
+      { transaction: tx },
+    );
   });
 
-  it('finds the tokens of a user through the user_id column', async () => {
-    model.findAll.mockResolvedValue([]);
+  it('locks the user row for the transaction', async () => {
+    users.findOne.mockResolvedValue(null);
 
-    await repository.findByUserId('user-1');
+    await expect(repository.lockUser('user-1', tx)).resolves.toBeNull();
 
-    expect(model.findAll).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
+    expect(users.findOne.mock.calls[0][0]).toMatchObject({ transaction: tx, lock: 'UPDATE' });
   });
 
-  it('deletes the tokens of a user through the user_id column', async () => {
-    await repository.deleteByUserId('user-1');
+  it('revokes only the live tokens of a user', async () => {
+    await repository.revokeUser('user-1', at, tx);
 
-    expect(model.destroy).toHaveBeenCalledWith({ where: { user_id: 'user-1' } });
-  });
-
-  it('treats a token as valid only when a non-expired row exists', async () => {
-    model.findOne.mockResolvedValueOnce({ id: 't-1' }).mockResolvedValueOnce(null);
-
-    await expect(repository.isTokenValid('live')).resolves.toBe(true);
-    await expect(repository.isTokenValid('gone')).resolves.toBe(false);
-
-    const { where } = model.findOne.mock.calls[0][0];
-    expect(where.token).toBe('live');
-    expect(Object.getOwnPropertySymbols(where.expiresAt)).toHaveLength(1);
+    expect(model.update).toHaveBeenCalledWith(
+      { revokedAt: at },
+      { where: { user_id: 'user-1', revokedAt: null }, transaction: tx },
+    );
   });
 });
