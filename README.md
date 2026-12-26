@@ -124,9 +124,11 @@ Priority is one of `required`, `preferred` or `nice_to_have`.
 
 Sign-in returns an access token (15 minutes) and a refresh token (7 days). Every `POST /auth/refresh` returns a new pair and retires the refresh token it was given; only its hash is stored. A retired token that comes back more than 10 seconds later revokes its whole session. Within those 10 seconds it is honoured, so two browser tabs refreshing at once both stay signed in; a thief replaying a token inside the window is not detected until the next replay.
 
-Logout ends one session; a password reset and account deletion end all of the user's. None of them recalls an access token already issued: it stays valid until it expires, at most 15 minutes later.
+Logout ends one session; a password reset, a confirmed change of email address and account deletion end all of the user's. None of them recalls an access token already issued: it stays valid until it expires, at most 15 minutes later.
 
 Password reset keys last 1 hour, email secrets 24 hours; each works once and is stored hashed.
+
+A new email address takes effect only once confirmed from that address. `POST /users/:id/email` (the account owner, with the current password) mails a link there and a notice to the old address; a newer request cancels the older key. `PATCH /auth/confirm-email` needs only the key and answers 409 when another account has the address by then. Until it succeeds, sign-in uses the old address. It also ends every session and cancels the open password reset keys. The request never says whether an address is taken. A password reset does not cancel a pending change.
 
 ## Pagination
 
