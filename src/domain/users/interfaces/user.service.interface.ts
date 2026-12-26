@@ -64,5 +64,5 @@ export abstract class UsersServiceInterface {
   abstract changeEmail(input: ChangeEmailInput): Promise<void>;
   abstract requestChangeEmail(input: RequestChangeEmailInput): Promise<void>;
   abstract delete(id: string): Promise<void>;
-  abstract updatePasswordBySecret(secretKey: string, hashedPassword: string): Promise<void>;
+  abstract updatePassword(id: string, password: string, transaction?: Transaction): Promise<void>;
 }

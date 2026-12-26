@@ -1,3 +1,4 @@
+import { Allow } from 'class-validator';
 import { Phone } from 'src/domain/phones';
 import {
   Address,
@@ -8,29 +9,49 @@ import {
 import { DateTime } from 'luxon';
 
 export class CreatePersonDto {
+  @Allow()
   cpf: string;
+  @Allow()
   userId: string;
+  @Allow()
   bio?: string;
+  @Allow()
   dateOfBirth?: Date;
+  @Allow()
   linkedinProfile?: string;
+  @Allow()
   githubProfile?: string;
+  @Allow()
   portfolioUrl?: string;
 }
 
 export class UpdatePersonDto {
+  @Allow()
+  cpf?: string;
+  @Allow()
   cnpj?: string;
+  @Allow()
   bio?: string;
+  @Allow()
   dateOfBirth?: Date;
+  @Allow()
   linkedinProfile?: string;
+  @Allow()
   githubProfile?: string;
+  @Allow()
   portfolioUrl?: string;
 }
 
 export class PersonQueryDto {
+  @Allow()
   firstName?: string;
+  @Allow()
   lastName?: string;
+  @Allow()
   email?: string;
+  @Allow()
   competences?: string[];
+  @Allow()
   location?: string;
 }
 

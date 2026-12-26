@@ -1,4 +1,6 @@
 import { Transaction } from 'sequelize';
+import { InjectConnection } from '@nestjs/sequelize';
+import { Sequelize } from 'sequelize-typescript';
 import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import {
   UsersServiceInterface,
@@ -12,6 +14,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { MailerService } from '@nestjs-modules/mailer';
 import { SecretServiceInterface } from 'src/domain/secret/interface/secret.service.interface';
+import { SessionService } from 'src/domain/auth/sessions/session.service';
 
 @Injectable()
 export class UsersService implements UsersServiceInterface {
@@ -22,6 +25,8 @@ export class UsersService implements UsersServiceInterface {
     private readonly configService: ConfigService,
     private readonly secretService: SecretServiceInterface,
     private readonly repository: UserRepositoryInterface,
+    private readonly sessions: SessionService,
+    @InjectConnection() private readonly sequelize: Sequelize,
   ) {}
 
   async findById(id: string): Promise<UserInterface | null> {
@@ -54,9 +59,12 @@ export class UsersService implements UsersServiceInterface {
     });
   }
 
-  async activate(input: ActivateInput): Promise<void> {
+  async activate({ id, secret }: ActivateInput): Promise<void> {
     this.logger.debug('UserService.activate: Called');
-    await this.repository.update(input.id, { status: 'ACTIVE' });
+    await this.sequelize.transaction(async (transaction) => {
+      await this.consumeEmailSecret(id, secret, transaction);
+      await this.repository.update(id, { status: 'ACTIVE' }, transaction);
+    });
   }
 
   async updateUsername({ id, username }: UpdateUsernameInput): Promise<void> {
@@ -68,20 +76,10 @@ export class UsersService implements UsersServiceInterface {
     await this.repository.update(id, { username });
   }
 
-  async updatePasswordBySecret(secretKey: string, hashedPassword: string): Promise<void> {
-    this.logger.debug('UserService.updatePasswordBySecret: Called');
-
-    const id = await this.secretService.getUserIdBySecret(secretKey, 'PASSWORD');
-
-    if (!id) {
-      throw new UnauthorizedException('Invalid or expired secret key');
-    }
-
-    await this.repository.update(id, {
-      password: hashedPassword,
-    });
-
-    this.logger.debug(`Password updated successfully for user: ${id}`);
+  async updatePassword(id: string, password: string, transaction?: Transaction): Promise<void> {
+    this.logger.debug('UserService.updatePassword: Called');
+    await this.repository.update(id, { password }, transaction);
+    await this.sessions.revokeAll(id, transaction);
   }
 
   async update(id: string, input: any): Promise<UserInterface> {
@@ -130,19 +128,25 @@ export class UsersService implements UsersServiceInterface {
 
   async changeEmail({ secret, email, id }: ChangeEmailInput): Promise<void> {
     this.logger.debug('UserService.changeEmail: Called');
-    const isValid = await this.secretService.validateSecret({ secret, type: 'EMAIL' });
-    if (!isValid) {
-      throw new UnauthorizedException('Invalid or expired secret');
-    }
+    // A failed update rolls back, so the secret stays usable.
+    await this.sequelize.transaction(async (transaction) => {
+      await this.consumeEmailSecret(id, secret, transaction);
+      try {
+        await this.repository.update(id, { email }, transaction);
+      } catch (error) {
+        this.logger.error('Failed to update email:', error.message);
+        throw new Error('Failed to update email');
+      }
+    });
+  }
 
-    try {
-      await this.repository.update(id, {
-        email,
-      });
-      await this.secretService.deleteSecret(secret);
-    } catch (error) {
-      this.logger.error('Failed to update email:', error.message);
-      throw new Error('Failed to update email');
+  private async consumeEmailSecret(userId: string, secret: string, transaction: Transaction) {
+    const owner = await this.secretService.consumeSecret(
+      { secret, type: 'EMAIL', userId },
+      transaction,
+    );
+    if (!owner) {
+      throw new UnauthorizedException('Invalid or expired secret');
     }
   }
 
@@ -154,5 +158,6 @@ export class UsersService implements UsersServiceInterface {
   async delete(id: string): Promise<void> {
     this.logger.debug('UserService.remove: Called');
     await this.repository.delete(id);
+    await this.sessions.revokeAll(id);
   }
 }

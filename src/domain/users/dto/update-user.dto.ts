@@ -1,4 +1,4 @@
-import { IsEmail, IsString, IsUUID, IsOptional, IsEnum, IsBoolean } from 'class-validator';
+import { IsEmail, IsString, IsUUID, IsOptional } from 'class-validator';
 
 export class UpdateUsernameDto {
   @IsString()
@@ -32,17 +32,13 @@ export class ActivateUserDto {
 export class UpdateUserDto {
   @IsOptional()
   @IsString()
+  readonly name?: string;
+
+  @IsOptional()
+  @IsString()
   readonly username?: string;
 
   @IsOptional()
   @IsEmail()
   readonly email?: string;
-
-  @IsOptional()
-  @IsEnum(['ACTIVE', 'BLOCKED', 'INACTIVE'])
-  readonly status?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  readonly isVerified?: boolean;
 }

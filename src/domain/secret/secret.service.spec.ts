@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getModelToken } from '@nestjs/sequelize';
 import { SecretService } from './secret.service';
@@ -40,15 +41,17 @@ describe('SecretService', () => {
     });
   });
 
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+
   describe('validateSecret', () => {
-    it('looks the secret up by value and type', async () => {
+    it('looks the secret up by hash and type, ignoring expired ones', async () => {
       secretModel.findOne.mockResolvedValue({ id: 's-1' });
 
       await expect(service.validateSecret({ secret: 'abc', type: 'PASSWORD' })).resolves.toBe(true);
 
-      expect(secretModel.findOne).toHaveBeenCalledWith({
-        where: { secret: 'abc', type: 'PASSWORD' },
-      });
+      const { where } = secretModel.findOne.mock.calls[0][0];
+      expect(where).toMatchObject({ secret: hash('abc'), type: 'PASSWORD' });
+      expect(Object.getOwnPropertySymbols(where.expiresAt)).toHaveLength(1);
     });
 
     it('returns false when no secret of that type exists', async () => {
@@ -59,40 +62,33 @@ describe('SecretService', () => {
   });
 
   describe('createSecret', () => {
-    it('persists the secret with its type and owner', async () => {
+    it('persists only the hash, with its type, owner and expiry', async () => {
       await service.createSecret({ secret: 'abc', type: 'PASSWORD', userId: 'user-1' });
 
       expect(secretModel.create).toHaveBeenCalledWith({
-        secret: 'abc',
+        secret: hash('abc'),
         type: 'PASSWORD',
         userId: 'user-1',
+        expiresAt: expect.any(Date),
       });
     });
   });
 
-  describe('deleteSecret', () => {
-    it('destroys the secret by value', async () => {
-      await service.deleteSecret('abc');
+  describe('consumeSecret', () => {
+    it('returns the owner only to the caller whose delete removed the row', async () => {
+      secretModel.findOne.mockResolvedValue({ id: 's-1', userId: 'user-1' });
+      secretModel.destroy.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+      const input = { secret: 'abc', type: 'PASSWORD' as const };
 
-      expect(secretModel.destroy).toHaveBeenCalledWith({ where: { secret: 'abc' } });
-    });
-  });
-
-  describe('getUserIdBySecret', () => {
-    it('returns the owner of a matching secret', async () => {
-      secretModel.findOne.mockResolvedValue({ userId: 'user-1' });
-
-      await expect(service.getUserIdBySecret('abc', 'EMAIL')).resolves.toBe('user-1');
-
-      expect(secretModel.findOne).toHaveBeenCalledWith({
-        where: { secret: 'abc', type: 'EMAIL' },
-      });
+      await expect(service.consumeSecret(input)).resolves.toBe('user-1');
+      await expect(service.consumeSecret(input)).resolves.toBeNull();
     });
 
     it('returns null when the secret is unknown', async () => {
       secretModel.findOne.mockResolvedValue(null);
 
-      await expect(service.getUserIdBySecret('abc', 'EMAIL')).resolves.toBeNull();
+      await expect(service.consumeSecret({ secret: 'abc', type: 'EMAIL' })).resolves.toBeNull();
+      expect(secretModel.destroy).not.toHaveBeenCalled();
     });
   });
 });

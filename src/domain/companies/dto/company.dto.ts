@@ -1,11 +1,16 @@
+import { Allow } from 'class-validator';
 import { PaginatedList } from '../../../shared/interfaces/entities/pagination.interface';
 
-export interface CreateCompanyDto {
+export class CreateCompanyDto {
+  @Allow()
   cnpj: string;
+
+  @Allow()
   userId: string;
 }
 
-export interface UpdateCompanyDto {
+export class UpdateCompanyDto {
+  @Allow()
   cnpj?: string;
 }
 

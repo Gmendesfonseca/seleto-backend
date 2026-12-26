@@ -12,13 +12,11 @@ import { SecretsModule } from '../secret/secret.module';
 import { MailerModule } from '../mailers/mailer.module';
 import { CompanyModule } from '../companies/company.module';
 import { PersonModule } from '../persons/person.module';
-import { RefreshToken } from './models/refresh-token.model';
 import { PasswordResetToken } from './models/password-reset-token.model';
-import { RefreshTokenRepository } from './repositories/refresh-token.repository.interface';
-import { RefreshTokenSequelizeRepository } from './repositories/refresh-token.sequelize.repository';
 import { PasswordResetTokenRepository } from './repositories/password-reset-token.repository.interface';
 import { PasswordResetTokenSequelizeRepository } from './repositories/password-reset-token.sequelize.repository';
 import { PhoneModule } from '../phones';
+import { SessionModule } from './sessions/session.module';
 
 @Module({
   imports: [
@@ -29,7 +27,8 @@ import { PhoneModule } from '../phones';
     CompanyModule,
     PersonModule,
     PhoneModule,
-    SequelizeModule.forFeature([RefreshToken, PasswordResetToken]),
+    SessionModule,
+    SequelizeModule.forFeature([PasswordResetToken]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => {
@@ -52,10 +51,6 @@ import { PhoneModule } from '../phones';
       useClass: AuthGuard,
     },
     {
-      provide: RefreshTokenRepository,
-      useClass: RefreshTokenSequelizeRepository,
-    },
-    {
       provide: PasswordResetTokenRepository,
       useClass: PasswordResetTokenSequelizeRepository,
     },
@@ -65,7 +60,6 @@ import { PhoneModule } from '../phones';
       provide: AuthServiceInterface,
       useClass: AuthService,
     },
-    RefreshTokenRepository,
     PasswordResetTokenRepository,
   ],
 })

@@ -1,7 +1,10 @@
 import './tracing';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { LogLevel, ConsoleLogger, ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { applyTrustProxy } from './infrastructure/config/trust-proxy';
+import { LogLevel, ConsoleLogger } from '@nestjs/common';
+import { createValidationPipe } from './infrastructure/config/validation-pipe';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { toLogLevels } from './infrastructure/config/log-levels';
@@ -10,7 +13,7 @@ import { createOpenApiDocument } from './infrastructure/config/swagger';
 import { SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const configService = app.get(ConfigService);
   const logLevels = toLogLevels(configService.get<string | LogLevel[]>('LOG_LEVEL'));
@@ -19,17 +22,13 @@ async function bootstrap() {
   const corsOrigins =
     corsOriginsString === '*' ? ['*'] : corsOriginsString.split(',').map((origin) => origin.trim());
 
+  applyTrustProxy(app, configService.get('TRUST_PROXY_HOPS'));
+
   app.useLogger(new ConsoleLogger('Seleto Backend', { logLevels }));
 
   applyGlobalPrefix(app, configService.get<string>('API_PREFIX') ?? DEFAULT_API_PREFIX);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      errorHttpStatusCode: 422,
-      enableDebugMessages: true,
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   SwaggerModule.setup('docs', app, await createOpenApiDocument(app));
 

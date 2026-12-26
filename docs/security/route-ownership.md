@@ -39,7 +39,7 @@ company accounts, `companyId`.
 | `PATCH /auth/reset-password` | public | anyone holding a secret | same |
 | `POST /auth/refresh` | public | anyone holding a refresh token | same |
 | `POST /auth/logout` | session | the signed-in user | same |
-| `GET /health` | open | signed-in callers | same |
+| `GET /health` | public | anyone; answers only `{status}` | signed-in callers, with indicator details |
 | `GET /users` | scoped | the caller, who sees only their own account | any caller listed every user |
 | `POST /users` | owner | the user being activated | any caller activated any user |
 | `GET /users/:id` | owner | that user | any caller |

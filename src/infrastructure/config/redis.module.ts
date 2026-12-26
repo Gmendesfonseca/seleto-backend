@@ -1,5 +1,5 @@
 import Redis from 'ioredis';
-import { Module } from '@nestjs/common';
+import { Inject, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigProperties } from './config.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
@@ -19,4 +19,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
   ],
   exports: ['REDIS'],
 })
-export class RedisModule {}
+export class RedisModule implements OnModuleDestroy {
+  constructor(@Inject('REDIS') private readonly redis: Redis) {}
+
+  // Without this the reconnect timer keeps a closed application alive.
+  onModuleDestroy() {
+    this.redis.disconnect();
+  }
+}

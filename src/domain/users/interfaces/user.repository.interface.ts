@@ -37,7 +37,7 @@ export abstract class UserRepositoryInterface {
   abstract findOne(data: FindOneDto): Promise<UserDto>;
   abstract findAll(data?: FindAllDto): Promise<UsersDto>;
   abstract create(input: CreateDto, transaction?: Transaction): Promise<User>;
-  abstract update(id: string, data: UpdateDto): Promise<User>;
+  abstract update(id: string, data: UpdateDto, transaction?: Transaction): Promise<User>;
   abstract delete(id: string): Promise<void>;
 }
 

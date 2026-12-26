@@ -15,7 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { StepService } from './interfaces/step.service.interface';
-import { CreateStepDto, UpdateStepDto, StepQueryDto } from './dto/step.dto';
+import { CreateStepBodyDto, UpdateStepDto, StepQueryDto } from './dto/step.dto';
 import { Request } from 'express';
 import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
 
@@ -40,7 +40,7 @@ export class StepController {
   }
 
   @Post()
-  async store(@Body() dto: Omit<CreateStepDto, 'companyId'>, @Req() req: Request) {
+  async store(@Body() dto: CreateStepBodyDto, @Req() req: Request) {
     this.logger.debug('Store: Called', { dto });
     return this.service.create({ ...dto, companyId: req.companyId ?? '' });
   }

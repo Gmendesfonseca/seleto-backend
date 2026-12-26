@@ -3,6 +3,8 @@ import { TokenType } from '../utils/constants';
 export interface Jwt {
   sub: string;
   typ: TokenType;
+  sid?: string;
+  jti?: string;
   exp: number;
   config: {
     auth2f: boolean;

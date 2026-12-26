@@ -51,11 +51,16 @@ type MatchingProperties = {
   MATCHING_ENGINE: 'ts' | 'rust';
 };
 
+type NetworkProperties = {
+  TRUST_PROXY_HOPS: number;
+};
+
 export type ConfigProperties = DatabaseProperties &
   ApplicationProperties &
   RedisProperties &
   NotificationProperties &
-  MatchingProperties;
+  MatchingProperties &
+  NetworkProperties;
 
 const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   DRIVE_DISK: Joi.string().valid('local', 's3').default('local'),
@@ -117,6 +122,7 @@ const configSchema: Joi.StrictSchemaMap<ConfigProperties> = {
   FRONTEND_URL: Joi.string().uri().required(),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().integer().required(),
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
   MATCHING_ENGINE: Joi.string().valid('ts', 'rust').default('ts'),
   OUTBOX_RELAY_ENABLED: Joi.string().valid('true', 'false').optional(),
   SQS_ENDPOINT: Joi.string().uri().allow('').optional(),

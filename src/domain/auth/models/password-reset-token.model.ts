@@ -11,7 +11,7 @@ import {
 import { User } from '../../users/user.model';
 import { DateTime } from 'luxon';
 
-@Table({ tableName: 'password_reset_tokens', underscored: true, paranoid: false })
+@Table({ tableName: 'password_reset_tokens', underscored: true, paranoid: false, updatedAt: false })
 export class PasswordResetToken extends Model<PasswordResetToken> {
   @PrimaryKey
   @Column({ type: DataType.UUID, defaultValue: DataType.UUIDV4 })

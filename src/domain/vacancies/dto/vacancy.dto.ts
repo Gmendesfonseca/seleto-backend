@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsString, IsArray, ValidateIf, MaxLength } from 'class-validator';
+import { Allow, IsEnum, IsNumber, IsString, IsArray, ValidateIf, MaxLength } from 'class-validator';
 import {
   VacancyType,
   ExperienceLevel,
@@ -72,31 +72,63 @@ export class CreateVacancyDto {
 }
 
 export class UpdateVacancyDto {
+  @Allow()
   title?: string;
+  @Allow()
   description?: string;
+  @Allow()
   location?: string;
+  @Allow()
   salaryMin?: number;
+  @Allow()
   salaryMax?: number;
+  @Allow()
   currency?: string;
+  @Allow()
   type?: VacancyType;
+  @Allow()
   level?: ExperienceLevel;
+  @Allow()
   remote?: boolean;
+  @Allow()
   benefits?: string[];
+  @Allow()
   requirements?: string[];
+  @Allow()
   responsibilities?: string[];
+  @Allow()
   status?: VacancyStatus;
+  @Allow()
   expirationDate?: DateTime;
+  @Allow()
   publicationDate?: DateTime;
 }
 
+export class ReorderStepsDto {
+  @IsString()
+  vacancyId: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  stepIds: string[];
+}
+
 export class VacancyQueryDto {
+  @Allow()
   title?: string;
+  @Allow()
   location?: string;
+  @Allow()
   type?: VacancyType;
+  @Allow()
   level?: ExperienceLevel;
+  @Allow()
   remote?: boolean;
+  @Allow()
   status?: VacancyStatus;
+  @Allow()
   salaryMin?: number;
+  @Allow()
   salaryMax?: number;
 }
 

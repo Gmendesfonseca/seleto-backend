@@ -5,8 +5,10 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { RateLimitGuard } from '../../shared/throttling/rate-limit.guard';
 import { getRateLimitConfig } from '../../shared/throttling/rate-limit.config';
+import { RedisThrottlerStorage } from '../../shared/throttling/redis-throttler.storage';
+import { RateLimitStorageModule } from './rate-limit-storage.module';
 
-// Storage is in-memory (the throttler default): counters are per instance, see docs/security/threat-model.md.
+// Counters live in Redis so instances share one budget, see redis-throttler.storage.ts.
 @Module({
   imports: [
     // Same secret as the auth guard, so the tracker only trusts tokens the auth guard would accept.
@@ -15,13 +17,20 @@ import { getRateLimitConfig } from '../../shared/throttling/rate-limit.config';
       useFactory: (config: ConfigService) => ({ secret: config.get('JWT_SECRET') }),
       inject: [ConfigService],
     }),
-    ThrottlerModule.forRoot([
-      {
-        name: 'default',
-        ttl: () => getRateLimitConfig().ttlMs,
-        limit: () => getRateLimitConfig().anonymousLimit,
-      },
-    ]),
+    ThrottlerModule.forRootAsync({
+      imports: [RateLimitStorageModule],
+      inject: [RedisThrottlerStorage],
+      useFactory: (storage: RedisThrottlerStorage) => ({
+        storage,
+        throttlers: [
+          {
+            name: 'default',
+            ttl: () => getRateLimitConfig().ttlMs,
+            limit: () => getRateLimitConfig().anonymousLimit,
+          },
+        ],
+      }),
+    }),
   ],
   providers: [
     {

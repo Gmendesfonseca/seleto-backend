@@ -11,6 +11,7 @@ import { MailerModule } from '../mailers/mailer.module';
 import { SecretsModule } from '../secret/secret.module';
 import { PersonModule } from '../persons/person.module';
 import { CompanyModule } from '../companies/company.module';
+import { SessionModule } from '../auth/sessions/session.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { CompanyModule } from '../companies/company.module';
     SecretsModule,
     PersonModule,
     CompanyModule,
+    SessionModule,
   ],
   providers: [
     {

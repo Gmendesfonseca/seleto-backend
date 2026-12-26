@@ -99,11 +99,12 @@ export class UserSequelizeRepository implements UserRepositoryInterface {
     return this.model.create(newUser as User, { transaction });
   }
 
-  public async update(id: string, data: UpdateUserDto): Promise<User> {
+  public async update(id: string, data: UpdateUserDto, transaction?: Transaction): Promise<User> {
     this.logger.debug('UserSequelizeRepository.update: Called');
     const [, [model]] = await this.model.update(data, {
       where: { id },
       returning: true,
+      transaction,
     });
     return model;
   }

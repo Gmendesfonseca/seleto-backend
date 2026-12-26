@@ -38,6 +38,9 @@ export class Secret extends Model<Secret> {
   user: Relation<User>;
 
   @Column({ type: DataType.DATE, allowNull: false })
+  expiresAt: Date;
+
+  @Column({ type: DataType.DATE, allowNull: false })
   createdAt: DateTime;
 
   @Column({ type: DataType.DATE, allowNull: false })

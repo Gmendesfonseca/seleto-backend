@@ -179,9 +179,9 @@ describe('AuthController', () => {
     it('logs out the user stored on the authenticated request', async () => {
       authService.logout.mockResolvedValue(undefined);
 
-      await controller.logout({ auth: { sub: 'user-1' } });
+      await controller.logout({ auth: { sub: 'user-1', sid: 'session-1' } });
 
-      expect(authService.logout).toHaveBeenCalledWith('user-1');
+      expect(authService.logout).toHaveBeenCalledWith('user-1', 'session-1');
     });
 
     it('does nothing when the request carries no authenticated user', async () => {

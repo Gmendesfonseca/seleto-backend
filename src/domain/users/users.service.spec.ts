@@ -1,11 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { getConnectionToken } from '@nestjs/sequelize';
 import { MailerService } from '@nestjs-modules/mailer';
 import { UsersService } from './users.service';
 import { UserRepositoryInterface } from './interfaces';
 import { User } from './user.model';
 import { SecretServiceInterface } from '../secret/interface/secret.service.interface';
+import { SessionService } from '../auth/sessions/session.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -13,6 +15,8 @@ describe('UsersService', () => {
   let configService: { get: jest.Mock };
   let mailerService: { sendMail: jest.Mock };
   let secretService: jest.Mocked<SecretServiceInterface>;
+
+  const tx = {};
 
   const mockUser = {
     id: '550e8400-e29b-41d4-a716-446655440000',
@@ -43,14 +47,18 @@ describe('UsersService', () => {
         },
         { provide: ConfigService, useValue: configService },
         { provide: MailerService, useValue: mailerService },
+        { provide: SessionService, useValue: { revokeAll: jest.fn() } },
+        {
+          provide: getConnectionToken(),
+          useValue: { transaction: (work: (t: unknown) => unknown) => work(tx) },
+        },
         {
           provide: SecretServiceInterface,
           useValue: {
             generateSecret: jest.fn(),
             createSecret: jest.fn(),
             validateSecret: jest.fn(),
-            deleteSecret: jest.fn(),
-            getUserIdBySecret: jest.fn(),
+            consumeSecret: jest.fn(),
           },
         },
       ],
@@ -103,10 +111,25 @@ describe('UsersService', () => {
   });
 
   describe('activate', () => {
-    it('sets the user status to ACTIVE', async () => {
+    it('sets the user status to ACTIVE with a secret issued to that user', async () => {
+      secretService.consumeSecret.mockResolvedValue(mockUser.id);
+
       await service.activate({ id: mockUser.id, secret: 's' });
 
-      expect(repository.update).toHaveBeenCalledWith(mockUser.id, { status: 'ACTIVE' });
+      expect(secretService.consumeSecret).toHaveBeenCalledWith(
+        { secret: 's', type: 'EMAIL', userId: mockUser.id },
+        tx,
+      );
+      expect(repository.update).toHaveBeenCalledWith(mockUser.id, { status: 'ACTIVE' }, tx);
+    });
+
+    it('changes nothing when the secret is not valid', async () => {
+      secretService.consumeSecret.mockResolvedValue(null);
+
+      await expect(service.activate({ id: mockUser.id, secret: 's' })).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(repository.update).not.toHaveBeenCalled();
     });
   });
 
@@ -129,23 +152,15 @@ describe('UsersService', () => {
     });
   });
 
-  describe('updatePasswordBySecret', () => {
-    it('resolves the user from the PASSWORD secret and stores the hashed password', async () => {
-      secretService.getUserIdBySecret.mockResolvedValue(mockUser.id);
+  describe('updatePassword', () => {
+    it('stores the hashed password', async () => {
+      await service.updatePassword(mockUser.id, 'new-hash');
 
-      await service.updatePasswordBySecret('secret-key', 'new-hash');
-
-      expect(secretService.getUserIdBySecret).toHaveBeenCalledWith('secret-key', 'PASSWORD');
-      expect(repository.update).toHaveBeenCalledWith(mockUser.id, { password: 'new-hash' });
-    });
-
-    it('throws UnauthorizedException and changes nothing when the secret is unknown', async () => {
-      secretService.getUserIdBySecret.mockResolvedValue(null);
-
-      await expect(service.updatePasswordBySecret('bad', 'new-hash')).rejects.toThrow(
-        UnauthorizedException,
+      expect(repository.update).toHaveBeenCalledWith(
+        mockUser.id,
+        { password: 'new-hash' },
+        undefined,
       );
-      expect(repository.update).not.toHaveBeenCalled();
     });
   });
 
@@ -222,33 +237,33 @@ describe('UsersService', () => {
 
   describe('changeEmail', () => {
     it('updates the email and consumes the secret when it is valid', async () => {
-      secretService.validateSecret.mockResolvedValue(true);
+      secretService.consumeSecret.mockResolvedValue(mockUser.id);
 
       await service.changeEmail({ id: mockUser.id, secret: 's', email: 'new@example.com' });
 
-      expect(secretService.validateSecret).toHaveBeenCalledWith({ secret: 's', type: 'EMAIL' });
-      expect(repository.update).toHaveBeenCalledWith(mockUser.id, { email: 'new@example.com' });
-      expect(secretService.deleteSecret).toHaveBeenCalledWith('s');
+      expect(secretService.consumeSecret).toHaveBeenCalledWith(
+        { secret: 's', type: 'EMAIL', userId: mockUser.id },
+        tx,
+      );
+      expect(repository.update).toHaveBeenCalledWith(mockUser.id, { email: 'new@example.com' }, tx);
     });
 
     it('throws UnauthorizedException and changes nothing when the secret is invalid', async () => {
-      secretService.validateSecret.mockResolvedValue(false);
+      secretService.consumeSecret.mockResolvedValue(null);
 
       await expect(
         service.changeEmail({ id: mockUser.id, secret: 'bad', email: 'new@example.com' }),
       ).rejects.toThrow(UnauthorizedException);
       expect(repository.update).not.toHaveBeenCalled();
-      expect(secretService.deleteSecret).not.toHaveBeenCalled();
     });
 
-    it('keeps the secret and reports a generic failure when the update fails', async () => {
-      secretService.validateSecret.mockResolvedValue(true);
+    it('rolls back and reports a generic failure when the update fails', async () => {
+      secretService.consumeSecret.mockResolvedValue(mockUser.id);
       repository.update.mockRejectedValue(new Error('unique violation'));
 
       await expect(
         service.changeEmail({ id: mockUser.id, secret: 's', email: 'new@example.com' }),
       ).rejects.toThrow('Failed to update email');
-      expect(secretService.deleteSecret).not.toHaveBeenCalled();
     });
   });
 

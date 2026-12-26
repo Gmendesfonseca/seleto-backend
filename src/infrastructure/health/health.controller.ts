@@ -1,11 +1,16 @@
-import { Controller, Get, VERSION_NEUTRAL } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException, VERSION_NEUTRAL } from '@nestjs/common';
+import { ApiOkResponse, ApiServiceUnavailableResponse } from '@nestjs/swagger';
 import {
-  HealthCheck,
   HealthCheckService,
   MemoryHealthIndicator,
   SequelizeHealthIndicator,
 } from '@nestjs/terminus';
-import { Authorized } from 'src/shared/decorators/authorization.decorator';
+import { Public } from 'src/shared/decorators/authorization.decorator';
+
+const statusSchema = (example: string) => ({
+  type: 'object' as const,
+  properties: { status: { type: 'string', example } },
+});
 
 @Controller({
   version: VERSION_NEUTRAL,
@@ -18,13 +23,20 @@ export class HealthController {
     private readonly memory: MemoryHealthIndicator,
   ) {}
 
+  // Public for load balancers and orchestrators, so it says nothing about what failed.
   @Get()
-  @Authorized()
-  @HealthCheck()
+  @Public()
+  @ApiOkResponse({ description: 'Up', schema: statusSchema('ok') })
+  @ApiServiceUnavailableResponse({ description: 'Down', schema: statusSchema('error') })
   public async check() {
-    return this.health.check([
-      () => this.memory.checkHeap('memory_heap', 150 * 1024 * 1024),
-      () => this.pg.pingCheck('database', { timeout: 1500 }),
-    ]);
+    try {
+      await this.health.check([
+        () => this.memory.checkHeap('memory_heap', 150 * 1024 * 1024),
+        () => this.pg.pingCheck('database', { timeout: 1500 }),
+      ]);
+    } catch {
+      throw new ServiceUnavailableException({ status: 'error' });
+    }
+    return { status: 'ok' };
   }
 }
