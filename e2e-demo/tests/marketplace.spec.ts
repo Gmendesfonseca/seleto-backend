@@ -72,6 +72,7 @@ test('company posts a gig, a candidate bids, the company accepts, funds and rele
   await expect(balance(ledger, page, `escrow:${gigId}`)).toContainText(moneyPattern(BID_CENTS));
 
   await escrow.getByRole('button', { name: 'Release to candidate' }).click();
+  await page.getByRole('button', { name: 'Confirm release' }).click();
   await expect(escrow).toContainText('released to the candidate', { timeout: 60_000 });
   await expect(balance(ledger, page, `escrow:${gigId}`)).toContainText(moneyPattern(0));
   await expect(balance(ledger, page, payable)).toContainText(

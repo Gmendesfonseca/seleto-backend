@@ -43,7 +43,7 @@ x-api-env: &api-env
 
 x-marketplace-build: &marketplace-build
   # Pinned seleto-marketplace commit; MARKETPLACE_CONTEXT overrides it with a local checkout.
-  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#1725621c313e5793517a66a869aa3ad36257e690}
+  context: ${MARKETPLACE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#ee61edf6d3d4322c749abca13fbbf93c1494abda}
   target: production
 
 x-aws-env: &aws-env
@@ -154,7 +154,7 @@ services:
   notifications:
     build:
       # Pinned seleto-notifications commit; NOTIFICATIONS_CONTEXT overrides it with a local checkout.
-      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#86a24fa5d0214586056f03c256d85749da90398d}
+      context: ${NOTIFICATIONS_CONTEXT:-https://github.com/Gmendesfonseca/seleto-notifications.git#ad65762658f21d30d61eeaea348e71133aeb37e6}
     image: seleto-demo-notifications:local
     environment:
       DATABASE_URL: ecto://notifications:demo-only-not-a-secret@notifications-db/seleto_notifications
@@ -303,7 +303,7 @@ services:
     build:
       # Pinned seleto-ledger commit; LEDGER_CONTEXT overrides it with a local checkout. It applies its own
       # migrations when it starts.
-      context: ${LEDGER_CONTEXT:-https://github.com/Gmendesfonseca/seleto-ledger.git#f3cadeb18ef9ca60c48e6366ffb6f6a8a77ce0e7}
+      context: ${LEDGER_CONTEXT:-https://github.com/Gmendesfonseca/seleto-ledger.git#1e6c8bcd5ecbbab19918155ce8d5a03d8b2a511e}
     image: seleto-demo-ledger:local
     environment:
       <<: *aws-env
@@ -324,10 +324,11 @@ services:
   psp:
     build:
       # Pinned seleto-marketplace commit (psp/ subdirectory); PSP_CONTEXT overrides it with a local checkout.
-      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#1725621c313e5793517a66a869aa3ad36257e690:psp}
+      context: ${PSP_CONTEXT:-https://github.com/Gmendesfonseca/seleto-marketplace.git#ee61edf6d3d4322c749abca13fbbf93c1494abda:psp}
     image: seleto-demo-psp:local
     environment:
       PSP_WEBHOOK_SECRET: demo-only-psp-webhook-secret
+      PSP_PAYOUT_CALLBACK_URL: http://marketplace:3000/webhooks/psp
       PSP_DELIVERY_DELAY: "1"
       PSP_DUPLICATE_DELIVERIES: "3"
     ports:
@@ -335,9 +336,9 @@ services:
 
   mfe:
     build:
-      # Single line to update: replace f1d249b967c4207df2916dfe33177ed8487484d2 with the pushed seleto-mfe commit.
+      # Single line to update: replace 196f6d3074ad363bc9a1c9319102d6ae235a880b with the pushed seleto-mfe commit.
       # MFE_CONTEXT overrides it, e.g. MFE_CONTEXT=../seleto-mfe for a local checkout.
-      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#f1d249b967c4207df2916dfe33177ed8487484d2}
+      context: ${MFE_CONTEXT:-https://github.com/Gmendesfonseca/seleto-mfe.git#196f6d3074ad363bc9a1c9319102d6ae235a880b}
     image: seleto-demo-mfe:local
     environment:
       # Open the UI at http://localhost:15173: the API's CORS allows that origin, not 127.0.0.1.
