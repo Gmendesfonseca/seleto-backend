@@ -1,6 +1,8 @@
 import './tracing';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { applyTrustProxy } from './infrastructure/config/trust-proxy';
 import { LogLevel, ConsoleLogger } from '@nestjs/common';
 import { createValidationPipe } from './infrastructure/config/validation-pipe';
 import { ConfigService } from '@nestjs/config';
@@ -11,7 +13,7 @@ import { createOpenApiDocument } from './infrastructure/config/swagger';
 import { SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   const configService = app.get(ConfigService);
   const logLevels = toLogLevels(configService.get<string | LogLevel[]>('LOG_LEVEL'));
@@ -19,6 +21,8 @@ async function bootstrap() {
 
   const corsOrigins =
     corsOriginsString === '*' ? ['*'] : corsOriginsString.split(',').map((origin) => origin.trim());
+
+  applyTrustProxy(app, configService.get('TRUST_PROXY_HOPS'));
 
   app.useLogger(new ConsoleLogger('Seleto Backend', { logLevels }));
 
