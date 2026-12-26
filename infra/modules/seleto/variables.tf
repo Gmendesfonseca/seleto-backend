@@ -68,7 +68,7 @@ variable "container_port" {
 }
 
 variable "health_check_path" {
-  description = "HTTP path the ALB probes. Today /api/v1/health requires auth, so the target is reported unhealthy until a public probe route exists."
+  description = "HTTP path the ALB probes. /api/v1/health is public and answers 503 while the database is unreachable."
   type        = string
   default     = "/api/v1/health"
 

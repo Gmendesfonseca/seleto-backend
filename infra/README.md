@@ -51,5 +51,4 @@ State, `.terraform/` and plans are git-ignored.
 - The emulator checks the AWS API contract, not AWS behaviour: security groups and IAM are not enforced and the ALB does not route traffic. Those properties are covered by plan-time assertions in `terraform test`.
 - ECS runs with `desired_count = 0` locally because no `seleto-api` image is pushed.
 - After an apply, a second `plan` on the emulator shows in-place updates on security group rules (the emulator returns a prefixed group id). Real AWS does not.
-- The default health check path requires authentication, so a real deployment needs a public probe route first.
 - The ALB is HTTP only, and Redis in-transit encryption is off.

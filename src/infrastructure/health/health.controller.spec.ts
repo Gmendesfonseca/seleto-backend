@@ -5,6 +5,7 @@ import {
   SequelizeHealthIndicator,
 } from '@nestjs/terminus';
 import { HealthController } from './health.controller';
+import { SECURED_KEY } from 'src/shared/utils/constants';
 
 describe('HealthController', () => {
   let controller: HealthController;
@@ -33,5 +34,15 @@ describe('HealthController', () => {
     await expect(controller.check()).resolves.toEqual({ status: 'ok' });
 
     expect(health.check).toHaveBeenCalledWith([expect.any(Function), expect.any(Function)]);
+  });
+
+  it('is public and reports no detail, up or down', async () => {
+    expect(Reflect.getMetadata(SECURED_KEY, HealthController.prototype.check)).toBe(true);
+
+    health.check.mockResolvedValue({ status: 'ok', details: { database: { status: 'up' } } });
+    await expect(controller.check()).resolves.toEqual({ status: 'ok' });
+
+    health.check.mockRejectedValue(new Error('password authentication failed for user "db"'));
+    await expect(controller.check()).rejects.toMatchObject({ response: { status: 'error' } });
   });
 });
