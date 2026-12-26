@@ -17,6 +17,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ProcessTemplateServiceInterface } from './interfaces/process-template.service.interface';
+import { CreateProcessTemplateDto, UpdateProcessTemplateDto } from './dto/process-template.dto';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
 import { Request } from 'express';
 import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
@@ -72,14 +73,18 @@ export class ProcessTemplateController {
 
   @Post()
   @Authorized()
-  async store(@Body() createTemplateDto: any, @Req() request: Request) {
+  async store(@Body() createTemplateDto: CreateProcessTemplateDto, @Req() request: Request) {
     this.logger.debug('Store: Called', { createTemplateDto });
     return this.service.create({ ...createTemplateDto, companyId: request.companyId });
   }
 
   @Put(':id')
   @Authorized()
-  async update(@Param('id') id: string, @Body() updateTemplateDto: any, @Req() request: Request) {
+  async update(
+    @Param('id') id: string,
+    @Body() updateTemplateDto: UpdateProcessTemplateDto,
+    @Req() request: Request,
+  ) {
     this.logger.debug('Update: Called', { id, updateTemplateDto });
     await this.findOwned(id, request);
     return this.service.update(id, withoutOwnerFields(updateTemplateDto ?? {}));

@@ -16,7 +16,12 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { VacancyServiceInterface } from './interfaces/vacancy.service.interface';
-import { CreateVacancyDto, UpdateVacancyDto, VacancyQueryDto } from './dto/vacancy.dto';
+import {
+  CreateVacancyDto,
+  UpdateVacancyDto,
+  VacancyQueryDto,
+  ReorderStepsDto,
+} from './dto/vacancy.dto';
 import { Request } from 'express';
 import { RankedCandidateMatchDto } from '../matching/dto/candidate-vacancy-match.dto';
 import { VacancyStatus } from './interfaces/vacancy.interface';
@@ -68,10 +73,7 @@ export class VacancyController {
 
   @Put('reorder')
   @UseGuards(CompanyAccountGuard)
-  async reorderSteps(
-    @Body() { vacancyId, stepIds }: { vacancyId: string; stepIds: string[] },
-    @Req() req: Request,
-  ) {
+  async reorderSteps(@Body() { vacancyId, stepIds }: ReorderStepsDto, @Req() req: Request) {
     this.logger.debug('ReorderSteps: Called', { vacancyId, stepIds });
     return this.service.reorderSteps(vacancyId, req.auth!.companyId, stepIds);
   }

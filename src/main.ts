@@ -1,7 +1,8 @@
 import './tracing';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { LogLevel, ConsoleLogger, ValidationPipe } from '@nestjs/common';
+import { LogLevel, ConsoleLogger } from '@nestjs/common';
+import { createValidationPipe } from './infrastructure/config/validation-pipe';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { toLogLevels } from './infrastructure/config/log-levels';
@@ -23,13 +24,7 @@ async function bootstrap() {
 
   applyGlobalPrefix(app, configService.get<string>('API_PREFIX') ?? DEFAULT_API_PREFIX);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      errorHttpStatusCode: 422,
-      enableDebugMessages: true,
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
 
   SwaggerModule.setup('docs', app, await createOpenApiDocument(app));
 

@@ -1,4 +1,5 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { createValidationPipe } from '../../src/infrastructure/config/validation-pipe';
 import { Test } from '@nestjs/testing';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as request from 'supertest';
@@ -52,7 +53,7 @@ export async function startApp(env: Record<string, string> = {}): Promise<TestAp
     .compile();
 
   const app = moduleRef.createNestApplication({ logger: false });
-  app.useGlobalPipes(new ValidationPipe({ transform: true, errorHttpStatusCode: 422 }));
+  app.useGlobalPipes(createValidationPipe());
   await app.init();
 
   return {
