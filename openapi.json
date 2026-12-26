@@ -1518,14 +1518,6 @@
         "operationId": "PhoneController_index",
         "parameters": [
           {
-            "name": "userId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "isPrimary",
             "required": true,
             "in": "query",
@@ -2886,7 +2878,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Step"
                 }
               }
             }
@@ -3621,14 +3613,6 @@
             }
           },
           {
-            "name": "companyId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "recruiterId",
             "required": true,
             "in": "query",
@@ -3704,14 +3688,6 @@
             "schema": {
               "type": "number"
             }
-          },
-          {
-            "name": "companyId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -3728,14 +3704,6 @@
       "get": {
         "operationId": "AddressController_index",
         "parameters": [
-          {
-            "name": "userId",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "city",
             "required": true,
