@@ -19,6 +19,7 @@ import { PhoneServiceInterface, PhoneType } from '../phones';
 import { Jwt } from 'src/shared/interfaces';
 import { InjectConnection } from '@nestjs/sequelize';
 import { Sequelize } from 'sequelize-typescript';
+import { UniqueConstraintError } from 'sequelize';
 import { IssuedToken, SessionService } from './sessions/session.service';
 
 const ACCESS_TOKEN_SECONDS = 15 * 60;
@@ -79,6 +80,32 @@ export class AuthService implements AuthServiceInterface {
 
     const hashedPassword = await this.hashPassword(password);
 
+    try {
+      await this.createAccount({ username, email, type, name, cnpj, cpf, phone }, hashedPassword);
+    } catch (error) {
+      // The unique indexes decide: email, username, CNPJ and CPF, including between two requests.
+      if (error instanceof UniqueConstraintError) {
+        throw new ConflictException('User already exists');
+      }
+      throw error;
+    }
+
+    try {
+      await this.mailerService.sendMail({
+        to: email,
+        subject: 'Bem vindo ao Seleto!',
+        template: 'welcome',
+        context: { username },
+      });
+    } catch (error) {
+      this.logger.warn('Failed to send welcome email', error);
+    }
+  }
+
+  private async createAccount(
+    { username, email, type, name, cnpj, cpf, phone }: Omit<SignUpDto, 'password'>,
+    hashedPassword: string,
+  ): Promise<void> {
     // A user without its profile cannot sign in yet blocks the email, so all rows commit or none.
     await this.sequelize.transaction(async (transaction) => {
       const user = await this.usersService.create(
@@ -98,17 +125,6 @@ export class AuthService implements AuthServiceInterface {
           transaction,
         );
     });
-
-    try {
-      await this.mailerService.sendMail({
-        to: email,
-        subject: 'Bem vindo ao Seleto!',
-        template: 'welcome',
-        context: { username },
-      });
-    } catch (error) {
-      this.logger.warn('Failed to send welcome email', error);
-    }
   }
 
   // Answers the same way whether or not the email is registered.

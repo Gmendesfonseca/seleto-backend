@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException, UnauthorizedException } from '@ne
 import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import * as bcrypt from 'bcrypt';
+import { UniqueConstraintError } from 'sequelize';
 
 import { AuthService } from './auth.service';
 import { SignUpDto } from './interfaces';
@@ -277,6 +278,16 @@ describe('AuthService', () => {
 
       expect(usersService.create).not.toHaveBeenCalled();
       expect(personService.create).not.toHaveBeenCalled();
+    });
+
+    it('answers a unique index violation with a conflict', async () => {
+      personService.create.mockRejectedValue(new UniqueConstraintError({}));
+
+      await expect(service.signUp(personInput)).rejects.toThrow(
+        new ConflictException('User already exists'),
+      );
+
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
 
     it('still succeeds when the welcome email cannot be sent', async () => {
