@@ -12,6 +12,8 @@ export interface Application {
 }
 
 export interface ApplicationFilters {
+  // Restricts to applications to this company's vacancies.
+  companyId?: string;
   applicantId?: string;
   vacancyId?: string;
   status?: ApplicationStatus;

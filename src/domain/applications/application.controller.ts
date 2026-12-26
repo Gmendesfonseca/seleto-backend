@@ -22,6 +22,8 @@ import { UpdateApplicationDto } from './dto/update.dto';
 import { ApplicationQueryDto } from './dto/query.dto';
 import { Request } from 'express';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
+import { applicationScope, assertApplicationParty, assertMayChange } from './application-ownership';
+import { assertSelf } from 'src/shared/utils/ownership';
 
 @Controller('applications')
 export class ApplicationController {
@@ -33,10 +35,14 @@ export class ApplicationController {
   @HttpCode(HttpStatus.OK)
   @Authorized()
   @ApiPagination()
-  public async index(@Query(ValidationPipe) dto: ApplicationQueryDto, @RequestedPage() page: Page) {
+  public async index(
+    @Query(ValidationPipe) dto: ApplicationQueryDto,
+    @RequestedPage() page: Page,
+    @Req() req: Request,
+  ) {
     this.logger.debug('Index: called', { dto });
     const filters: ApplicationFilters = {
-      applicantId: dto.applicantId,
+      ...applicationScope(req, dto.applicantId),
       vacancyId: dto.vacancyId,
       status: dto.status,
       dateFrom: dto.dateFrom,
@@ -48,9 +54,11 @@ export class ApplicationController {
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async show(@Param('id') id: string) {
+  public async show(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Show: called', { id });
-    return this.service.findOne(id);
+    const application = await this.service.findOne(id);
+    assertApplicationParty(application, req);
+    return application;
   }
 
   @Post()
@@ -69,16 +77,25 @@ export class ApplicationController {
   @Put(':id')
   @HttpCode(HttpStatus.OK)
   @Authorized()
-  public async update(@Param('id') id: string, @Body(ValidationPipe) dto: UpdateApplicationDto) {
+  public async update(
+    @Param('id') id: string,
+    @Body(ValidationPipe) dto: UpdateApplicationDto,
+    @Req() req: Request,
+  ) {
     this.logger.debug('Update: called', { id, dto });
+    assertMayChange(assertApplicationParty(await this.service.findOne(id), req), dto);
     return this.service.update(id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Authorized()
-  public async destroy(@Param('id') id: string) {
+  public async destroy(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Destroy: called', { id });
+    const party = assertApplicationParty(await this.service.findOne(id), req);
+    if (party !== 'applicant') {
+      throw new ForbiddenException('Only the applicant can delete an application');
+    }
     return this.service.remove(id);
   }
 }
@@ -96,9 +113,16 @@ export class ApplicantController {
   public async indexByApplicant(
     @Param('applicantId') applicantId: string,
     @RequestedPage() page: Page,
+    @Req() req: Request,
   ) {
     this.logger.debug('IndexByApplicant: called', { applicantId });
-    const filters: ApplicationFilters = { applicantId };
+    if (!req.auth?.companyId) {
+      assertSelf(applicantId, req.auth?.profileId, 'A person can only read their own applications');
+    }
+    const filters: ApplicationFilters = {
+      applicantId,
+      companyId: req.auth?.companyId ?? undefined,
+    };
     return this.service.findAll(filters, page);
   }
 }

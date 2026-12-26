@@ -20,10 +20,12 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
   let mockApplicationService: any;
 
   // Test data
+  const companyId = faker.string.uuid();
   const mockApplication = {
     id: faker.string.uuid(),
     applicantId: faker.string.uuid(),
     vacancyId: faker.string.uuid(),
+    vacancy: { company_id: companyId },
     status: 'PENDING',
     appliedAt: faker.date.past().toISOString(),
     createdAt: faker.date.past().toISOString(),
@@ -78,7 +80,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       it('should return applications list when authenticated', async () => {
         // Arrange
         mockApplicationService.findAll.mockResolvedValue(mockApplicationsListResponse);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser(companyId);
 
         // Act
         const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -93,6 +95,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
             status: undefined,
             dateFrom: undefined,
             dateTo: undefined,
+            companyId,
           },
           { page: 1, limit: 30 },
         );
@@ -101,7 +104,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       it('should handle query parameters when authenticated', async () => {
         // Arrange
         mockApplicationService.findAll.mockResolvedValue(mockApplicationsListResponse);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser(companyId);
         const applicantId = faker.string.uuid();
         const vacancyId = faker.string.uuid();
 
@@ -120,6 +123,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
             status: 'approved',
             dateFrom: undefined,
             dateTo: undefined,
+            companyId,
           },
           { page: 1, limit: 30 },
         );
@@ -159,7 +163,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       it('should return application when authenticated', async () => {
         // Arrange
         mockApplicationService.findOne.mockResolvedValue(mockApplication);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser(companyId);
 
         // Act
         const { response } = await authHelper.authenticatedGet(
@@ -253,16 +257,16 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       const applicationId = faker.string.uuid();
       const updateApplicationDto = {
         status: 'approved',
-        coverLetter: faker.lorem.paragraph(),
       };
 
       it('should update application when authenticated', async () => {
         // Arrange
+        mockApplicationService.findOne.mockResolvedValue(mockApplication);
         mockApplicationService.update.mockResolvedValue({
           ...mockApplication,
           ...updateApplicationDto,
         });
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser(companyId);
 
         // Act
         const { response } = await authHelper.authenticatedPut(
@@ -308,8 +312,9 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
 
       it('should delete application when authenticated', async () => {
         // Arrange
+        mockApplicationService.findOne.mockResolvedValue(mockApplication);
         mockApplicationService.remove.mockResolvedValue(undefined);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createTestUser({ profileId: mockApplication.applicantId });
 
         // Act
         const { response } = await authHelper.authenticatedDelete(
@@ -355,7 +360,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       it('should return applicant applications when authenticated', async () => {
         // Arrange
         mockApplicationService.findAll.mockResolvedValue(mockApplicationsListResponse);
-        const testUser = authHelper.createTestUser();
+        const testUser = authHelper.createCompanyUser(companyId);
 
         // Act
         const { response } = await authHelper.authenticatedGet(
@@ -367,7 +372,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
         expect(response.status).toBe(200);
         expect(response.body).toEqual(mockApplicationsListResponse);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
-          { applicantId },
+          { applicantId, companyId },
           { page: 1, limit: 30 },
         );
       });
@@ -414,7 +419,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
     it('should handle service errors gracefully for authenticated requests', async () => {
       // Arrange
       mockApplicationService.findAll.mockRejectedValue(new Error('Database connection error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -428,7 +433,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       // Arrange
       const notFoundError = new NotFoundException('Application not found');
       mockApplicationService.findOne.mockRejectedValue(notFoundError);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
       const applicationId = faker.string.uuid();
 
       // Act
@@ -446,7 +451,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
     it('should pass a non-UUID application ID through to the service', async () => {
       // Arrange
       mockApplicationService.findOne.mockResolvedValue(mockApplication);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
       const invalidId = 'invalid-uuid';
 
       // Act
@@ -462,7 +467,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
 
     it('should validate required fields for application creation', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
       const invalidDto = {}; // Missing required fields
 
       // Act
@@ -479,7 +484,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
     it('should pass a non-UUID applicant ID through to the service', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsListResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
       const invalidId = 'invalid-uuid';
 
       // Act
@@ -491,7 +496,7 @@ describe('Applications Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
-        { applicantId: invalidId },
+        { applicantId: invalidId, companyId },
         { page: 1, limit: 30 },
       );
     });

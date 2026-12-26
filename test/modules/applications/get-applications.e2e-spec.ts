@@ -83,7 +83,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should list applications when authenticated', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -98,6 +98,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           status: undefined,
           dateFrom: undefined,
           dateTo: undefined,
+          companyId: testUser.companyId,
         },
         { page: 1, limit: 30 },
       );
@@ -126,7 +127,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle applicantId filter', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const applicantId = faker.string.uuid();
 
       // Act
@@ -144,7 +145,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle vacancyId filter', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const vacancyId = faker.string.uuid();
 
       // Act
@@ -162,7 +163,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle status filter', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/applications?status=pending', testUser);
@@ -179,7 +180,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle date range filters', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const dateFrom = '2024-01-01';
       const dateTo = '2024-12-31';
 
@@ -202,7 +203,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle multiple filters combined', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const applicantId = faker.string.uuid();
       const vacancyId = faker.string.uuid();
 
@@ -220,6 +221,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
           status: 'approved',
           dateFrom: '2024-01-01',
           dateTo: undefined,
+          companyId: testUser.companyId,
         },
         { page: 1, limit: 30 },
       );
@@ -258,7 +260,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle service errors gracefully', async () => {
       // Arrange
       mockApplicationService.findAll.mockRejectedValue(new Error('Database error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -274,7 +276,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
       };
       mockApplicationService.findAll.mockResolvedValue(emptyResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -289,7 +291,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should return applications with correct structure', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applications', testUser);
@@ -327,7 +329,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
         'withdrawn',
       ];
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act & Assert
       for (const status of validStatuses) {
@@ -349,7 +351,7 @@ describe('Applications Controller - GET /applications (e2e)', () => {
     it('should handle various date formats', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
       const validDates = ['2024-01-01', '2024-12-31T23:59:59Z', '2024-06-15T10:30:00.000Z'];
 
       // Act & Assert

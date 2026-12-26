@@ -35,7 +35,11 @@ export class VacancyController {
     if (req.auth?.companyId) {
       return this.service.findAll({ ...dto, companyId: req.auth.companyId }, page);
     }
-    return this.service.findAll({ ...dto, status: VacancyStatus.PUBLISHED }, page);
+    // The repository adds applications and scores when a company is named, so drop a queried one.
+    return this.service.findAll(
+      { ...dto, companyId: undefined, status: VacancyStatus.PUBLISHED },
+      page,
+    );
   }
 
   @Get('published')
