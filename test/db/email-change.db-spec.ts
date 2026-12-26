@@ -46,6 +46,31 @@ describe('change of email address (real database)', () => {
   };
   const checkResetKey = (secretKey: string) => http().patch('/auth/password').send({ secretKey });
 
+  // Holds the account's row until every request is queued behind it, so that they truly overlap.
+  const queued = async (user: Account, requests: request.Test[]) => {
+    const transaction = await ctx.db.transaction();
+    const responses: Promise<request.Response>[] = [];
+    try {
+      await ctx.db.query(`SELECT 1 FROM users WHERE id = '${user.id}' FOR UPDATE`, {
+        transaction,
+      });
+      for (const pending of requests) {
+        responses.push(pending.then((response) => response));
+        let waiting = 0;
+        for (let tries = 0; waiting < responses.length && tries < 600; tries++) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          waiting = Number(
+            (await rows('SELECT count(*) FROM pg_locks WHERE NOT granted'))[0].count,
+          );
+        }
+        expect(waiting).toBe(responses.length);
+      }
+    } finally {
+      await transaction.commit();
+    }
+    return Promise.all(responses);
+  };
+
   beforeAll(async () => {
     ctx = await startApp();
   });
@@ -137,7 +162,8 @@ describe('change of email address (real database)', () => {
 
     await confirm(first).expect(401);
 
-    await Promise.all([ask(user, 'newer.three@example.com'), ask(user, 'newer.four@example.com')]);
+    await requested(user, 'newer.kept@example.com');
+    await queued(user, [ask(user, 'newer.three@example.com'), ask(user, 'newer.four@example.com')]);
     expect(await rows(`SELECT 1 FROM secrets WHERE user_id = '${user.id}'`)).toHaveLength(1);
     await confirm(second).expect(401);
   });
@@ -247,20 +273,19 @@ describe('change of email address (real database)', () => {
     expect(JSON.stringify(notices)).not.toContain('notice.new@');
   });
 
-  it('survives a password reset and a confirmation of one account at once', async () => {
+  it('takes a confirmation and a password reset of one account in turns', async () => {
     const user = await account('cross');
     const key = await requested(user, 'cross.new@example.com');
     const resetKey = await forgot(user.email);
 
-    const [confirmed, reset] = await Promise.all([
+    const results = await queued(user, [
       confirm(key),
       http()
         .patch('/auth/reset-password')
         .send({ secretKey: resetKey, newPassword: 'test-password' }),
     ]);
 
-    expect(confirmed.status).toBe(204);
-    expect([200, 401]).toContain(reset.status);
+    expect(results.map((result) => result.status)).toEqual([204, 401]);
   });
 
   it('does not take a change key as an activation secret', async () => {
