@@ -13,6 +13,7 @@ import {
   Req,
   NotFoundException,
   ForbiddenException,
+  UseGuards,
 } from '@nestjs/common';
 import { VacancyTemplateServiceInterface } from './interfaces/vacancy-template.service.interface';
 import {
@@ -21,6 +22,8 @@ import {
   VacancyTemplateQueryDto,
 } from './dto/vacancy-template.dto';
 import { Request } from 'express';
+import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
+import { withoutOwnerFields } from 'src/shared/utils/ownership';
 
 @Controller('vacancy-templates')
 export class VacancyTemplateController {
@@ -43,6 +46,7 @@ export class VacancyTemplateController {
   }
 
   @Get()
+  @UseGuards(CompanyAccountGuard)
   async index(@Query() filters: VacancyTemplateQueryDto, @Req() request: Request) {
     this.logger.debug('Index: Called', { filters });
     return this.service.findAll({ ...filters, companyId: request.companyId });
@@ -72,7 +76,7 @@ export class VacancyTemplateController {
   ) {
     this.logger.debug('Update: Called', { id, updateVacancyTemplateDto });
     await this.assertOwned(id, req);
-    return this.service.update(id, updateVacancyTemplateDto);
+    return this.service.update(id, withoutOwnerFields(updateVacancyTemplateDto ?? {}));
   }
 
   @Delete(':id')

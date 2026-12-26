@@ -14,12 +14,16 @@ import {
   ParseBoolPipe,
   DefaultValuePipe,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { ProcessTemplateServiceInterface } from './interfaces/process-template.service.interface';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
 import { Request } from 'express';
+import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
+import { assertOwner, withoutOwnerFields } from 'src/shared/utils/ownership';
 
 @Controller('process-templates')
+@UseGuards(CompanyAccountGuard)
 export class ProcessTemplateController {
   private readonly logger = new Logger(ProcessTemplateController.name);
 
@@ -54,16 +58,16 @@ export class ProcessTemplateController {
 
   @Get('defaults')
   @Authorized()
-  async getDefaults() {
+  async getDefaults(@Req() request: Request) {
     this.logger.debug('GetDefaults: Called');
-    return this.service.getDefaults();
+    return this.service.getDefaults(request.auth!.companyId!);
   }
 
   @Get(':id')
   @Authorized()
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @Req() request: Request) {
     this.logger.debug('FindOne: Called', { id });
-    return this.service.findOne(id);
+    return this.findOwned(id, request);
   }
 
   @Post()
@@ -75,23 +79,33 @@ export class ProcessTemplateController {
 
   @Put(':id')
   @Authorized()
-  async update(@Param('id') id: string, @Body() updateTemplateDto: any) {
+  async update(@Param('id') id: string, @Body() updateTemplateDto: any, @Req() request: Request) {
     this.logger.debug('Update: Called', { id, updateTemplateDto });
-    return this.service.update(id, updateTemplateDto);
+    await this.findOwned(id, request);
+    return this.service.update(id, withoutOwnerFields(updateTemplateDto ?? {}));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Authorized()
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @Req() request: Request) {
     this.logger.debug('Remove: Called', { id });
+    await this.findOwned(id, request);
     await this.service.remove(id);
   }
 
   @Post(':id/duplicate')
   @Authorized()
-  async duplicate(@Param('id') id: string, @Body('name') name?: string) {
+  async duplicate(@Param('id') id: string, @Req() request: Request, @Body('name') name?: string) {
     this.logger.debug('Duplicate: Called', { id, name });
+    await this.findOwned(id, request);
     return this.service.duplicate(id, name);
+  }
+
+  private async findOwned(id: string, request: Request) {
+    const template = await this.service.findOne(id);
+    const owner = template as unknown as { company_id?: string } | null;
+    assertOwner(owner?.company_id, request.auth?.companyId, 'Process template');
+    return template;
   }
 }

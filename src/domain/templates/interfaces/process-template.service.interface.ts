@@ -33,5 +33,5 @@ export abstract class ProcessTemplateServiceInterface {
   abstract update(id: string, template: any): Promise<ProcessTemplate>;
   abstract remove(id: string): Promise<void>;
   abstract duplicate(id: string, name?: string): Promise<ProcessTemplate>;
-  abstract getDefaults(): Promise<ProcessTemplate[]>;
+  abstract getDefaults(companyId: string): Promise<ProcessTemplate[]>;
 }

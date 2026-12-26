@@ -70,9 +70,9 @@ export class ProcessTemplateService implements ProcessTemplateServiceInterface {
     return toProcessTemplate(await this.repository.duplicate(id, name));
   }
 
-  async getDefaults(): Promise<ProcessTemplate[]> {
+  async getDefaults(companyId: string): Promise<ProcessTemplate[]> {
     this.logger.debug('ProcessTemplateServiceImpl.getDefaults: Called');
-    const { templates } = await this.repository.findAll({ isDefault: true });
+    const { templates } = await this.repository.findAll({ isDefault: true, companyId });
     return toProcessTemplates(templates);
   }
 }
