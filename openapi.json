@@ -128,6 +128,30 @@
         ]
       }
     },
+    "/api/v1/auth/confirm-email": {
+      "patch": {
+        "operationId": "AuthController_confirmEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckSecretKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "AuthController_refreshToken",
@@ -364,8 +388,8 @@
       }
     },
     "/api/v1/users/{id}/email": {
-      "put": {
-        "operationId": "UsersController_updateEmail",
+      "post": {
+        "operationId": "UsersController_requestEmailChange",
         "parameters": [
           {
             "name": "id",
@@ -381,7 +405,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateEmailDto"
+                "$ref": "#/components/schemas/RequestEmailChangeDto"
               }
             }
           }
@@ -3986,20 +4010,21 @@
           "id"
         ]
       },
-      "UpdateEmailDto": {
+      "RequestEmailChangeDto": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
+            "maxLength": 255,
             "format": "email"
           },
-          "secret": {
+          "password": {
             "type": "string"
           }
         },
         "required": [
           "email",
-          "secret"
+          "password"
         ]
       },
       "UpdateUsernameDto": {
@@ -4021,10 +4046,6 @@
           },
           "username": {
             "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
           }
         }
       },
