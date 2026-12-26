@@ -21,7 +21,6 @@ export interface UpdateUsernameInput {
 
 export interface UpdateUserInput {
   username?: string;
-  email?: string;
   status?: string;
   isVerified?: boolean;
 }
@@ -38,15 +37,10 @@ export interface UserFilters {
   limit?: number;
 }
 
-export interface RequestChangeEmailInput {
+export interface RequestEmailChangeInput {
   id: string;
   email: string;
-}
-
-export interface ChangeEmailInput {
-  id: string;
-  secret: string;
-  email: string;
+  password: string;
 }
 
 export abstract class UsersServiceInterface {
@@ -61,8 +55,8 @@ export abstract class UsersServiceInterface {
   abstract activate(input: ActivateInput): Promise<void>;
   abstract updateUsername(input: UpdateUsernameInput): Promise<void>;
   abstract update(id: string, input: UpdateUserInput): Promise<UserInterface>;
-  abstract changeEmail(input: ChangeEmailInput): Promise<void>;
-  abstract requestChangeEmail(input: RequestChangeEmailInput): Promise<void>;
+  abstract requestEmailChange(input: RequestEmailChangeInput): Promise<void>;
+  abstract confirmEmailChange(secret: string): Promise<void>;
   abstract delete(id: string): Promise<void>;
   abstract updatePassword(id: string, password: string, transaction?: Transaction): Promise<void>;
 }

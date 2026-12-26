@@ -1,16 +1,18 @@
-import { IsEmail, IsString, IsUUID, IsOptional } from 'class-validator';
+import { IsEmail, IsString, IsUUID, IsOptional, IsNotEmpty, MaxLength } from 'class-validator';
 
 export class UpdateUsernameDto {
   @IsString()
   readonly username: string;
 }
 
-export class UpdateEmailDto {
+export class RequestEmailChangeDto {
   @IsEmail()
+  @MaxLength(255)
   readonly email: string;
 
   @IsString()
-  readonly secret: string;
+  @IsNotEmpty()
+  readonly password: string;
 }
 
 export class UpdatePasswordDto {
@@ -37,8 +39,4 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   readonly username?: string;
-
-  @IsOptional()
-  @IsEmail()
-  readonly email?: string;
 }

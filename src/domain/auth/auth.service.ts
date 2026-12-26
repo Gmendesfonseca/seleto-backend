@@ -57,7 +57,9 @@ export class AuthService implements AuthServiceInterface {
     }
 
     const { response, issued } = await this.buildSession(user, randomUUID());
-    if (!(await this.sessions.open(user.id, user.password, issued))) {
+    const opened = await this.sessions.open(user.id, user.password, issued);
+    // A change of address confirmed meanwhile has ended every session: do not hand out a new one.
+    if (!opened || (await this.usersService.findByEmail(email))?.id !== user.id) {
       throw new UnauthorizedException('Invalid credentials');
     }
     return response;
@@ -143,6 +145,8 @@ export class AuthService implements AuthServiceInterface {
       type: 'PASSWORD',
       userId: user.id,
     });
+    // A change of address confirmed meanwhile must not leave the old one with a working key.
+    if ((await this.usersService.findByEmail(email))?.id !== user.id) return;
 
     // Not awaited: the SMTP round trip would tell a registered email apart by its timing.
     void this.sendPasswordReset(email, secretKey);
@@ -159,6 +163,11 @@ export class AuthService implements AuthServiceInterface {
     } catch (error) {
       this.logger.warn('Failed to send password reset email', error);
     }
+  }
+
+  async confirmEmail(secretKey: string): Promise<void> {
+    this.logger.debug('AuthService.confirmEmail: Called');
+    await this.usersService.confirmEmailChange(secretKey);
   }
 
   async checkSecretKey(secretKey: string): Promise<boolean> {

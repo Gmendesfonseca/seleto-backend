@@ -16,7 +16,7 @@ import {
   Req,
 } from '@nestjs/common';
 import {
-  UpdateEmailDto,
+  RequestEmailChangeDto,
   UpdateUsernameDto,
   ActivateUserDto,
   UpdateUserDto,
@@ -26,6 +26,7 @@ import { assertSelf } from 'src/shared/utils/ownership';
 import { QueryUserDto } from './dto/query-user.dto';
 import { UsersServiceInterface, UserFilters } from './interfaces/user.service.interface';
 import { Authorized } from 'src/shared/decorators/authorization.decorator';
+import { StrictRateLimit } from 'src/shared/throttling/rate-limit.guard';
 
 const assertOwnAccount = (userId: string, req: Request) =>
   assertSelf(userId, req.auth?.sub, 'A user can only act on their own account');
@@ -97,21 +98,17 @@ export class UsersController {
     }
   }
 
-  @Put('/:id/email')
+  @Post('/:id/email')
+  @StrictRateLimit()
   @HttpCode(204)
-  async updateEmail(
+  async requestEmailChange(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() { email, secret }: UpdateEmailDto,
+    @Body(ValidationPipe) { email, password }: RequestEmailChangeDto,
     @Req() req: Request,
   ) {
-    this.logger.debug('UpdateEmail: Called');
+    this.logger.debug('RequestEmailChange: Called');
     assertOwnAccount(id, req);
-    try {
-      await this.service.changeEmail({ id, email, secret });
-    } catch (error) {
-      this.logger.error(error.message);
-      throw new NotFoundException();
-    }
+    await this.service.requestEmailChange({ id, email, password });
   }
 
   @Put('/:id/username')

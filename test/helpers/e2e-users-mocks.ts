@@ -4,7 +4,7 @@ export const createUsersServiceMock = () => ({
   findById: jest.fn(),
   findAll: jest.fn(),
   activate: jest.fn(),
-  changeEmail: jest.fn(),
+  requestEmailChange: jest.fn(),
   updateUsername: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),

@@ -37,6 +37,10 @@ export class Secret extends Model<Secret> {
   @BelongsTo(() => User)
   user: Relation<User>;
 
+  // The address a change-of-email key confirms; null for every other secret.
+  @Column({ type: DataType.STRING(255), allowNull: true })
+  email: string | null;
+
   @Column({ type: DataType.DATE, allowNull: false })
   expiresAt: Date;
 

@@ -1,5 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { UniqueConstraintError } from 'sequelize';
+import * as bcrypt from 'bcrypt';
 import { ConfigService } from '@nestjs/config';
 import { getConnectionToken } from '@nestjs/sequelize';
 import { MailerService } from '@nestjs-modules/mailer';
@@ -15,6 +22,7 @@ describe('UsersService', () => {
   let configService: { get: jest.Mock };
   let mailerService: { sendMail: jest.Mock };
   let secretService: jest.Mocked<SecretServiceInterface>;
+  let sessions: { revokeAll: jest.Mock };
 
   const tx = {};
 
@@ -31,6 +39,7 @@ describe('UsersService', () => {
   beforeEach(async () => {
     configService = { get: jest.fn() };
     mailerService = { sendMail: jest.fn() };
+    sessions = { revokeAll: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -47,7 +56,7 @@ describe('UsersService', () => {
         },
         { provide: ConfigService, useValue: configService },
         { provide: MailerService, useValue: mailerService },
-        { provide: SessionService, useValue: { revokeAll: jest.fn() } },
+        { provide: SessionService, useValue: sessions },
         {
           provide: getConnectionToken(),
           useValue: { transaction: (work: (t: unknown) => unknown) => work(tx) },
@@ -59,6 +68,9 @@ describe('UsersService', () => {
             createSecret: jest.fn(),
             validateSecret: jest.fn(),
             consumeSecret: jest.fn(),
+            createEmailChange: jest.fn().mockResolvedValue(true),
+            consumeEmailChange: jest.fn(),
+            revokeSecrets: jest.fn(),
           },
         },
       ],
@@ -161,6 +173,7 @@ describe('UsersService', () => {
         { password: 'new-hash' },
         undefined,
       );
+      expect(secretService.revokeSecrets).toHaveBeenCalledWith(mockUser.id, 'EMAIL', undefined);
     });
   });
 
@@ -191,79 +204,121 @@ describe('UsersService', () => {
     });
   });
 
-  describe('requestChangeEmail', () => {
-    it('stores an EMAIL secret and mails a confirmation link to the new address', async () => {
-      repository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(mockUser);
+  describe('requestEmailChange', () => {
+    const request = { id: mockUser.id, email: 'new@example.com', password: 'test-password' };
+    const account = async () =>
+      ({ ...mockUser, password: await bcrypt.hash('test-password', 4) }) as User;
+
+    beforeEach(() => {
       secretService.generateSecret.mockReturnValue('generated-secret');
       configService.get.mockReturnValue('https://front.test');
-
-      await service.requestChangeEmail({ id: mockUser.id, email: 'new@example.com' });
-
-      expect(repository.findOne).toHaveBeenNthCalledWith(1, { email: 'new@example.com' });
-      expect(repository.findOne).toHaveBeenNthCalledWith(2, { id: mockUser.id });
-      expect(secretService.createSecret).toHaveBeenCalledWith({
-        secret: 'generated-secret',
-        type: 'EMAIL',
-        userId: mockUser.id,
-      });
-      expect(configService.get).toHaveBeenCalledWith('FRONTEND_URL');
-      expect(mailerService.sendMail).toHaveBeenCalledWith({
-        to: 'new@example.com',
-        subject: 'Change your email',
-        template: './change-email',
-        context: { link: 'https://front.test/change-email/generated-secret' },
-      });
     });
 
-    it('rejects an email that is already in use without creating a secret', async () => {
-      repository.findOne.mockResolvedValueOnce(mockUser);
+    it('stores the address with the key and mails the link only to it', async () => {
+      const user = await account();
+      repository.findOne.mockResolvedValue(user);
 
-      await expect(
-        service.requestChangeEmail({ id: mockUser.id, email: mockUser.email }),
-      ).rejects.toThrow('Email already in use');
-      expect(secretService.createSecret).not.toHaveBeenCalled();
+      await service.requestEmailChange(request);
+
+      expect(repository.findOne.mock.calls).toEqual([[{ id: mockUser.id }]]);
+      expect(secretService.createEmailChange).toHaveBeenCalledWith({
+        secret: 'generated-secret',
+        userId: mockUser.id,
+        email: 'new@example.com',
+        passwordHash: user.password,
+      });
+      expect(mailerService.sendMail.mock.calls).toEqual([
+        [
+          {
+            to: 'new@example.com',
+            subject: 'Confirm your new email address',
+            template: './change-email',
+            context: { link: 'https://front.test/change-email/generated-secret' },
+          },
+        ],
+        [
+          {
+            to: mockUser.email,
+            subject: 'Email change requested',
+            template: './email-change-requested',
+            context: { link: 'https://front.test' },
+          },
+        ],
+      ]);
+    });
+
+    it('does not fail when an email cannot be sent', async () => {
+      repository.findOne.mockResolvedValue(await account());
+      mailerService.sendMail.mockRejectedValue(new Error('SMTP down'));
+
+      await expect(service.requestEmailChange(request)).resolves.toBeUndefined();
+    });
+
+    it('mails nothing when the password changed meanwhile', async () => {
+      repository.findOne.mockResolvedValue(await account());
+      secretService.createEmailChange.mockResolvedValueOnce(false);
+
+      await expect(service.requestEmailChange(request)).rejects.toThrow(ForbiddenException);
       expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
 
-    it('rejects an unknown user without creating a secret', async () => {
-      repository.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    it.each([['a wrong password'], ['an unknown user']])(
+      'refuses %s without creating a key',
+      async (reason) => {
+        repository.findOne.mockResolvedValue(reason === 'an unknown user' ? null : await account());
 
-      await expect(
-        service.requestChangeEmail({ id: 'missing', email: 'new@example.com' }),
-      ).rejects.toThrow('User not found');
-      expect(secretService.createSecret).not.toHaveBeenCalled();
-    });
+        await expect(service.requestEmailChange({ ...request, password: 'wrong' })).rejects.toThrow(
+          ForbiddenException,
+        );
+        expect(secretService.createEmailChange).not.toHaveBeenCalled();
+        expect(mailerService.sendMail).not.toHaveBeenCalled();
+      },
+    );
   });
 
-  describe('changeEmail', () => {
-    it('updates the email and consumes the secret when it is valid', async () => {
-      secretService.consumeSecret.mockResolvedValue(mockUser.id);
+  describe('confirmEmailChange', () => {
+    const change = {
+      userId: mockUser.id,
+      email: 'new@example.com',
+      previousEmail: mockUser.email,
+    };
 
-      await service.changeEmail({ id: mockUser.id, secret: 's', email: 'new@example.com' });
+    it('sets the stored address, ends the sessions and reset keys and tells the old one', async () => {
+      secretService.consumeEmailChange.mockResolvedValue(change);
+      configService.get.mockReturnValue('https://front.test');
 
-      expect(secretService.consumeSecret).toHaveBeenCalledWith(
-        { secret: 's', type: 'EMAIL', userId: mockUser.id },
-        tx,
-      );
+      await service.confirmEmailChange('s');
+
+      expect(secretService.consumeEmailChange).toHaveBeenCalledWith('s', tx);
       expect(repository.update).toHaveBeenCalledWith(mockUser.id, { email: 'new@example.com' }, tx);
+      expect(secretService.revokeSecrets).toHaveBeenCalledWith(mockUser.id, 'PASSWORD', tx);
+      expect(sessions.revokeAll).toHaveBeenCalledWith(mockUser.id, tx);
+      expect(mailerService.sendMail).toHaveBeenCalledWith({
+        to: mockUser.email,
+        subject: 'Your email address changed',
+        template: './email-changed',
+        context: { link: 'https://front.test' },
+      });
     });
 
-    it('throws UnauthorizedException and changes nothing when the secret is invalid', async () => {
-      secretService.consumeSecret.mockResolvedValue(null);
+    it('changes nothing when the key is not valid', async () => {
+      secretService.consumeEmailChange.mockResolvedValue(null);
 
-      await expect(
-        service.changeEmail({ id: mockUser.id, secret: 'bad', email: 'new@example.com' }),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.confirmEmailChange('bad')).rejects.toThrow(UnauthorizedException);
       expect(repository.update).not.toHaveBeenCalled();
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
 
-    it('rolls back and reports a generic failure when the update fails', async () => {
-      secretService.consumeSecret.mockResolvedValue(mockUser.id);
-      repository.update.mockRejectedValue(new Error('unique violation'));
+    it.each([
+      [new UniqueConstraintError({}), ConflictException],
+      [new Error('connection lost'), Error],
+    ])('fails without side effects when the update throws %s', async (failure, expected) => {
+      secretService.consumeEmailChange.mockResolvedValue(change);
+      repository.update.mockRejectedValue(failure);
 
-      await expect(
-        service.changeEmail({ id: mockUser.id, secret: 's', email: 'new@example.com' }),
-      ).rejects.toThrow('Failed to update email');
+      await expect(service.confirmEmailChange('s')).rejects.toThrow(expected);
+      expect(sessions.revokeAll).not.toHaveBeenCalled();
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
   });
 
