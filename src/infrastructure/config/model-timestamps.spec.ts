@@ -1,3 +1,4 @@
+import { Model, ModelStatic } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { models } from './database.module';
 
@@ -12,7 +13,7 @@ describe('model columns', () => {
   it.each(models.map((model) => [model.name, model] as const))(
     '%s has no required attribute shadowing another one',
     (_name, model) => {
-      const attributes = Object.entries(model.getAttributes());
+      const attributes = Object.entries((model as unknown as ModelStatic<Model>).getAttributes());
       // Sequelize's own createdAt and updatedAt fill their column; a same-column twin does not.
       const twins = attributes.filter(
         ([name, attribute]) =>

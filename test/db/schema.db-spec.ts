@@ -1,4 +1,5 @@
 import * as SequelizeLib from 'sequelize';
+import { Model, ModelStatic } from 'sequelize';
 import * as request from 'supertest';
 import { Permission } from '../../src/domain/permissions/permission.model';
 import { Role } from '../../src/domain/roles/role.model';
@@ -36,7 +37,9 @@ describe('models against the migrated schema (real database)', () => {
     for (const model of models) {
       const table = model.getTableName() as string;
       const columns = await columnsOf(table);
-      for (const { field } of Object.values(model.getAttributes())) {
+      for (const { field } of Object.values(
+        (model as unknown as ModelStatic<Model>).getAttributes(),
+      )) {
         if (!columns.includes(field!)) missing.push(`${table}.${field}`);
       }
     }
@@ -88,9 +91,8 @@ describe('models against the migrated schema (real database)', () => {
   });
 
   it('rolls every migration added for sessions and secrets back and forward', async () => {
-    const added = (await loadMigrations()).filter((migration) =>
-      /000000(39|40)-/.test(migration.name),
-    );
+    const added = (await loadMigrations()).filter(({ name }) => /^202401010000(39|40)-/.test(name));
+    expect(added).toHaveLength(2);
     const query = ctx.db.getQueryInterface();
 
     for (const migration of [...added].reverse()) await migration.down(query, SequelizeLib);
