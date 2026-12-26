@@ -10,6 +10,7 @@ export abstract class StepRepository {
   abstract update(id: string, updateStepDto: UpdateStepDto): Promise<Step>;
   abstract delete(id: string): Promise<void>;
   abstract findByTemplate(templateId: string): Promise<Step[]>;
-  abstract findByTemplateOrdered(templateId: string): Promise<Step[]>;
+  abstract findByTemplateOrdered(templateId: string, companyId: string): Promise<Step[]>;
   abstract countByFilters(filters?: StepFilters): Promise<number>;
+  abstract findTemplateCompanyId(templateId: string): Promise<string | null>;
 }

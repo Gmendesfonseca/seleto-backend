@@ -77,6 +77,7 @@ describe('Users Controller - GET /users (e2e)', () => {
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockUsersListResponse);
       expect(mockUsersService.findAll).toHaveBeenCalledWith({
+        id: testUser.id,
         email: undefined,
         username: undefined,
         status: undefined,
@@ -236,6 +237,7 @@ describe('Users Controller - GET /users (e2e)', () => {
 
       // Assert
       expect(mockUsersService.findAll).toHaveBeenCalledWith({
+        id: testUser.id,
         email: 'test@example.com',
         username: undefined,
         status: 'ACTIVE',

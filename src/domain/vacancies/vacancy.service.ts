@@ -46,7 +46,7 @@ export class VacancyService implements VacancyServiceInterface {
 
   async findPublishedOne(id: string): Promise<Vacancy> {
     this.logger.debug('VacancyService.findPublishedOne: Called');
-    const vacancy = await this.repository.findOne(id);
+    const vacancy = await this.repository.findOne(id, { publicView: true });
     if (!vacancy || vacancy.status !== VacancyStatus.PUBLISHED) {
       throw new NotFoundException('Vacancy not found');
     }

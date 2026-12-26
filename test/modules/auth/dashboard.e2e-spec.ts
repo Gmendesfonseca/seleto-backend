@@ -96,7 +96,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should return general stats when authenticated', async () => {
       // Arrange
       mockDashboardService.getStats.mockResolvedValue(mockStats);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/dashboard/stats', testUser);
@@ -104,7 +104,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockStats);
-      expect(mockDashboardService.getStats).toHaveBeenCalledWith({ companyId: undefined });
+      expect(mockDashboardService.getStats).toHaveBeenCalledWith({ companyId: testUser.companyId });
     });
 
     it('should scope stats to the token company', async () => {
@@ -128,7 +128,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should pass filters when provided', async () => {
       // Arrange
       mockDashboardService.getStats.mockResolvedValue(mockStats);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -139,6 +139,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(mockDashboardService.getStats).toHaveBeenCalledWith({
+        companyId: testUser.companyId,
         startDate: '2025-01-01',
         endDate: '2025-12-31',
       });
@@ -239,7 +240,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should return recent applications when authenticated', async () => {
       // Arrange
       mockDashboardService.getRecentApplications.mockResolvedValue(mockRecentApplications);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -250,7 +251,10 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockRecentApplications);
-      expect(mockDashboardService.getRecentApplications).toHaveBeenCalledWith(10, undefined);
+      expect(mockDashboardService.getRecentApplications).toHaveBeenCalledWith(
+        10,
+        testUser.companyId,
+      );
     });
 
     it('should handle limit parameter and token company', async () => {
@@ -301,7 +305,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should return top vacancies when authenticated', async () => {
       // Arrange
       mockDashboardService.getTopVacancies.mockResolvedValue(mockTopVacancies);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/dashboard/top-vacancies', testUser);
@@ -309,7 +313,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockTopVacancies);
-      expect(mockDashboardService.getTopVacancies).toHaveBeenCalledWith(10, undefined);
+      expect(mockDashboardService.getTopVacancies).toHaveBeenCalledWith(10, testUser.companyId);
     });
 
     it('should handle limit parameter and token company', async () => {
@@ -345,7 +349,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should return applications by status when authenticated', async () => {
       // Arrange
       mockDashboardService.getApplicationsByStatus.mockResolvedValue(mockApplicationsByStatus);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -356,7 +360,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockApplicationsByStatus);
-      expect(mockDashboardService.getApplicationsByStatus).toHaveBeenCalledWith(undefined);
+      expect(mockDashboardService.getApplicationsByStatus).toHaveBeenCalledWith(testUser.companyId);
     });
 
     it('should handle token company', async () => {
@@ -395,7 +399,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should return monthly applications when authenticated', async () => {
       // Arrange
       mockDashboardService.getMonthlyApplications.mockResolvedValue(mockMonthlyApplications);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -406,7 +410,10 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockMonthlyApplications);
-      expect(mockDashboardService.getMonthlyApplications).toHaveBeenCalledWith(6, undefined);
+      expect(mockDashboardService.getMonthlyApplications).toHaveBeenCalledWith(
+        6,
+        testUser.companyId,
+      );
     });
 
     it('should handle months parameter and token company', async () => {
@@ -457,7 +464,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should handle service errors gracefully for authenticated requests', async () => {
       // Arrange
       mockDashboardService.getStats.mockRejectedValue(new Error('Database connection error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/dashboard/stats', testUser);
@@ -470,7 +477,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should handle NotFound errors for stats', async () => {
       // Arrange
       mockDashboardService.getStats.mockRejectedValue(new NotFoundException('Company not found'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/dashboard/stats', testUser);
@@ -484,7 +491,7 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should ignore a companyId query parameter', async () => {
       // Arrange
       mockDashboardService.getStats.mockResolvedValue(mockStats);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -495,13 +502,13 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(mockDashboardService.getStats).toHaveBeenCalledWith({
-        companyId: undefined,
+        companyId: testUser.companyId,
       });
     });
 
     it('should validate limit parameter ranges', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -517,13 +524,16 @@ describe('Dashboard Controller (e2e) - Authorized Routes', () => {
     it('should use default values for missing parameters', async () => {
       // Arrange
       mockDashboardService.getRecentApplications.mockResolvedValue(mockRecentApplications);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet('/dashboard/recent-applications', testUser);
 
       // Assert
-      expect(mockDashboardService.getRecentApplications).toHaveBeenCalledWith(10, undefined);
+      expect(mockDashboardService.getRecentApplications).toHaveBeenCalledWith(
+        10,
+        testUser.companyId,
+      );
     });
   });
 });

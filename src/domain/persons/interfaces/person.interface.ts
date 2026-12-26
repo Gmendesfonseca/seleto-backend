@@ -55,6 +55,7 @@ export interface Education {
 }
 
 export interface PersonFilters {
+  ids?: string[];
   cpf?: string;
   competences?: string[];
   location?: string;

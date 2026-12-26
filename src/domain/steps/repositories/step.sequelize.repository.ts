@@ -17,7 +17,14 @@ export class StepSequelizeRepository implements StepRepository {
   constructor(
     @InjectModel(Step)
     private readonly model: typeof Step,
+    @InjectModel(VacancyTemplate)
+    private readonly templateModel: typeof VacancyTemplate,
   ) {}
+
+  async findTemplateCompanyId(templateId: string): Promise<string | null> {
+    const template = await this.templateModel.findByPk(templateId, { attributes: ['company_id'] });
+    return template?.company_id ?? null;
+  }
 
   async create(createStepDto: CreateStepDto): Promise<Step> {
     this.logger.debug('StepSequelizeRepository.create: Called');
@@ -32,6 +39,9 @@ export class StepSequelizeRepository implements StepRepository {
     this.logger.debug('StepSequelizeRepository.findAll: Called');
     const where: WhereOptions<Step> = {};
 
+    if (filters?.companyId) {
+      where.company_id = filters.companyId;
+    }
     if (filters?.templateId) {
       where.template_id = filters.templateId;
     }
@@ -124,6 +134,9 @@ export class StepSequelizeRepository implements StepRepository {
     this.logger.debug('StepSequelizeRepository.countByFilters: Called');
     const where: WhereOptions<Step> = {};
 
+    if (filters?.companyId) {
+      where.company_id = filters.companyId;
+    }
     if (filters?.templateId) {
       where.template_id = filters.templateId;
     }

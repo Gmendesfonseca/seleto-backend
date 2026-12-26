@@ -68,9 +68,13 @@ export class CompanyService implements CompanyServiceInterface {
     await this.repository.delete(id);
   }
 
-  async findAll(pagination: PaginationParams, search?: SearchParams): Promise<CompaniesOutputDto> {
+  async findAll(
+    pagination: PaginationParams,
+    search?: SearchParams,
+    ownerId?: string,
+  ): Promise<CompaniesOutputDto> {
     this.logger.debug('CompanyService.findAll: Called');
-    const result = await this.repository.findAll(pagination, search);
+    const result = await this.repository.findAll(pagination, search, ownerId);
     return {
       data: result.data.map((company) => this.toResponse(company)),
       meta: result.meta,

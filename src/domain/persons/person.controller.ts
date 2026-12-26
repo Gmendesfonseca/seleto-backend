@@ -11,7 +11,6 @@ import {
   HttpCode,
   HttpStatus,
   Req,
-  ForbiddenException,
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { PersonServiceInterface } from './interfaces/person.service.interface';
@@ -20,53 +19,69 @@ import { CreatePersonFormationDto } from './dto/person-formation.dto';
 import { CreatePersonExperienceDto } from './dto/person-experience.dto';
 import { CreatePersonCompetenceDto } from './dto/person-competence.dto';
 import { Request } from 'express';
+import { MatchingService } from '../matching/matching.service';
+import { assertSelf, withoutOwnerFields } from 'src/shared/utils/ownership';
 
-function assertSelf(req: Request, personId: string): void {
-  if (req.auth?.profileId !== personId) {
-    throw new ForbiddenException('A person can only act on their own profile');
-  }
+function assertOwnProfile(req: Request, personId: string): void {
+  assertSelf(personId, req.auth?.profileId, 'A person can only act on their own profile');
 }
 
 @Controller('persons')
 export class PersonController {
   private readonly logger = new Logger(PersonController.name);
 
-  constructor(private readonly service: PersonServiceInterface) {}
+  constructor(
+    private readonly service: PersonServiceInterface,
+    private readonly matching: MatchingService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async store(@Body() dto: CreatePersonDto) {
+  async store(@Body() dto: CreatePersonDto, @Req() req: Request) {
     this.logger.debug('Store: Called');
+    assertSelf(
+      dto.userId,
+      req.auth?.companyId ? undefined : req.auth?.sub,
+      'A person profile can only be created by its own user',
+    );
     return this.service.create(dto);
   }
 
   @Get()
-  async index(@Query() query: PersonQueryDto) {
+  async index(@Query() query: PersonQueryDto, @Req() req: Request) {
     this.logger.debug('Index: Called');
+    const companyId = req.auth?.companyId;
+    const own = req.auth?.profileId ? [req.auth.profileId] : [];
     return this.service.findAll({
+      ids: companyId ? await this.matching.applicantIdsOf(companyId) : own,
       competences: query.competences,
       location: query.location,
     });
   }
 
   @Get(':id')
-  async show(@Param('id') id: string) {
+  async show(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Show: Called');
+    const companyId = req.auth?.companyId;
+    // A company reads the profiles of the people who applied to its vacancies.
+    if (!companyId || !(await this.matching.hasApplicationFrom(id, companyId))) {
+      assertOwnProfile(req, id);
+    }
     return this.service.findOne(id);
   }
 
   @Put(':id')
   async update(@Param('id') id: string, @Body() dto: UpdatePersonDto, @Req() req: Request) {
     this.logger.debug('Update: Called');
-    assertSelf(req, id);
-    return this.service.update(id, dto);
+    assertOwnProfile(req, id);
+    return this.service.update(id, withoutOwnerFields(dto));
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Remove: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     await this.service.remove(id);
   }
 
@@ -78,7 +93,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('AddCompetence: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     return this.service.addCompetence(id, dto);
   }
 
@@ -90,7 +105,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('RemoveCompetence: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     await this.service.removeCompetence(id, competenceId);
   }
 
@@ -101,7 +116,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('AddWorkExperience: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     return this.service.addWorkExperience(id, {
       ...dto,
       personId: req.auth?.profileId ?? '',
@@ -116,7 +131,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('RemoveWorkExperience: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     await this.service.removeWorkExperience(id, experienceId);
   }
 
@@ -127,7 +142,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('AddEducation: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     return this.service.addEducation(id, { ...dto, personId: req.auth?.profileId ?? '' });
   }
 
@@ -139,7 +154,7 @@ export class PersonController {
     @Req() req: Request,
   ) {
     this.logger.debug('RemoveEducation: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     await this.service.removeEducation(id, educationId);
   }
 
@@ -151,7 +166,7 @@ export class PersonController {
     @Query('limit') limit?: number,
   ) {
     this.logger.debug('FindMatchingVacancies: Called');
-    assertSelf(req, id);
+    assertOwnProfile(req, id);
     return this.service.findMatchingVacancies(id, minScore, limit);
   }
 }

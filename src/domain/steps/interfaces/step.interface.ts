@@ -27,6 +27,7 @@ export const StepType = {
 export type StepType = (typeof StepType)[keyof typeof StepType];
 
 export interface StepFilters {
+  companyId?: string;
   templateId?: string;
   name?: string;
   type?: StepType;

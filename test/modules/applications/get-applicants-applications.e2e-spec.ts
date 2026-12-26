@@ -84,7 +84,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should list applicant applications when authenticated', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -96,7 +96,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockApplicantApplicationsResponse);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
-        { applicantId },
+        { applicantId, companyId: testUser.companyId },
         { page: 1, limit: 30 },
       );
     });
@@ -133,7 +133,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should pass a non-UUID applicantId through to the service', async () => {
       // Arrange
       const invalidApplicantId = 'not-a-uuid';
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -146,6 +146,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         {
           applicantId: invalidApplicantId,
+          companyId: testUser.companyId,
         },
         { page: 1, limit: 30 },
       );
@@ -153,7 +154,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
 
     it('should require applicantId parameter', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/applicants//applications', testUser);
@@ -167,7 +168,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should work with person user', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const personUser = authHelper.createPersonUser();
+      const personUser = authHelper.createTestUser({ profileId: applicantId });
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -197,7 +198,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       // Assert
       expect(response.status).toBe(200);
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
-        { applicantId },
+        { applicantId, companyId: companyUser.companyId },
         { page: 1, limit: 30 },
       );
     });
@@ -208,7 +209,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       // Arrange
       const notFoundError = new NotFoundException('Applicant not found');
       mockApplicationService.findAll.mockRejectedValue(notFoundError);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -223,7 +224,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should handle service errors gracefully', async () => {
       // Arrange
       mockApplicationService.findAll.mockRejectedValue(new Error('Database error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -242,7 +243,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         pagination: { page: 1, limit: 10, total: 0, totalPages: 0 },
       };
       mockApplicationService.findAll.mockResolvedValue(emptyResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -261,7 +262,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should return applications with correct structure', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -292,7 +293,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should ensure all applications belong to the specified applicant', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -313,7 +314,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       // Arrange
       const differentApplicantIds = [faker.string.uuid(), faker.string.uuid(), faker.string.uuid()];
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act & Assert
       for (const id of differentApplicantIds) {
@@ -323,7 +324,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         );
         expect(response.status).toBe(200);
         expect(mockApplicationService.findAll).toHaveBeenCalledWith(
-          { applicantId: id },
+          { applicantId: id, companyId: testUser.companyId },
           { page: 1, limit: 30 },
         );
         jest.clearAllMocks();
@@ -335,7 +336,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
     it('should call service with correct filter parameters', async () => {
       // Arrange
       mockApplicationService.findAll.mockResolvedValue(mockApplicantApplicationsResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       await authHelper.authenticatedGet(`/applicants/${applicantId}/applications`, testUser);
@@ -344,6 +345,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
       expect(mockApplicationService.findAll).toHaveBeenCalledWith(
         {
           applicantId,
+          companyId: testUser.companyId,
         },
         { page: 1, limit: 30 },
       );
@@ -365,7 +367,7 @@ describe('Applicants Controller - GET /applicants/:applicantId/applications (e2e
         customMetadata: { additionalInfo: true },
       };
       mockApplicationService.findAll.mockResolvedValue(customResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(

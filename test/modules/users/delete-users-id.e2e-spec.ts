@@ -72,7 +72,7 @@ describe('Users Controller - DELETE /users/:id (e2e)', () => {
     it('should work when authenticated as well', async () => {
       // Arrange
       mockUsersService.delete.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedDelete(`/users/${userId}`, testUser);
@@ -308,7 +308,7 @@ describe('Users Controller - DELETE /users/:id (e2e)', () => {
     it('should work with person user authentication', async () => {
       // Arrange
       mockUsersService.delete.mockResolvedValue(undefined);
-      const personUser = authHelper.createPersonUser();
+      const personUser = { ...authHelper.createPersonUser(), id: userId };
 
       // Act
       const { response } = await authHelper.authenticatedDelete(`/users/${userId}`, personUser);
@@ -321,7 +321,7 @@ describe('Users Controller - DELETE /users/:id (e2e)', () => {
     it('should work with company user authentication', async () => {
       // Arrange
       mockUsersService.delete.mockResolvedValue(undefined);
-      const companyUser = authHelper.createCompanyUser();
+      const companyUser = { ...authHelper.createCompanyUser(), id: userId };
 
       // Act
       const { response } = await authHelper.authenticatedDelete(`/users/${userId}`, companyUser);

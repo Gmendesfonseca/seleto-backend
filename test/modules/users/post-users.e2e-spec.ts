@@ -57,7 +57,7 @@ describe('Users Controller - POST /users (e2e)', () => {
     it('should activate user when authenticated', async () => {
       // Arrange
       mockUsersService.activate.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -100,7 +100,7 @@ describe('Users Controller - POST /users (e2e)', () => {
   describe('Validation Tests', () => {
     it('should validate required fields', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -116,7 +116,7 @@ describe('Users Controller - POST /users (e2e)', () => {
 
     it('should validate id format', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -132,7 +132,7 @@ describe('Users Controller - POST /users (e2e)', () => {
 
     it('should reject a non-string secret', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -149,8 +149,8 @@ describe('Users Controller - POST /users (e2e)', () => {
 
   describe('User Context Tests', () => {
     it.each([
-      ['person', () => authHelper.createPersonUser()],
-      ['company', () => authHelper.createCompanyUser()],
+      ['person', () => ({ ...authHelper.createPersonUser(), id: validActivationData.id })],
+      ['company', () => ({ ...authHelper.createCompanyUser(), id: validActivationData.id })],
     ])('should work with a %s user', async (_label, build) => {
       // Arrange
       mockUsersService.activate.mockResolvedValue(undefined);
@@ -178,7 +178,7 @@ describe('Users Controller - POST /users (e2e)', () => {
     ])('should map %s from the service to a 400', async (_label, error) => {
       // Arrange
       mockUsersService.activate.mockRejectedValue(error);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(
@@ -197,7 +197,7 @@ describe('Users Controller - POST /users (e2e)', () => {
     it('should return success message on successful activation', async () => {
       // Arrange
       mockUsersService.activate.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: validActivationData.id });
 
       // Act
       const { response } = await authHelper.authenticatedPost(

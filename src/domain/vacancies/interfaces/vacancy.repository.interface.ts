@@ -10,7 +10,7 @@ export abstract class VacancyRepository {
     transaction?: Transaction,
   ): Promise<Vacancy>;
   abstract findAll(filters?: VacancyFilters, page?: Page): Promise<Vacancy[]>;
-  abstract findOne(id: string): Promise<Vacancy | null>;
+  abstract findOne(id: string, options?: { publicView: boolean }): Promise<Vacancy | null>;
   abstract findCompanyId(id: string): Promise<string | null>;
   abstract update(id: string, dto: UpdateVacancyDto): Promise<Vacancy>;
   abstract delete(id: string): Promise<void>;

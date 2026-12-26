@@ -13,6 +13,7 @@ export abstract class CompanyServiceInterface {
   abstract findAll(
     pagination: PaginationParams,
     search?: SearchParams,
+    ownerId?: string,
   ): Promise<CompaniesOutputDto>;
   abstract create(request: CreateCompanyDto, transaction?: Transaction): Promise<CompanyOutputDto>;
   abstract update(companyId: string, request: UpdateCompanyDto): Promise<CompanyOutputDto>;

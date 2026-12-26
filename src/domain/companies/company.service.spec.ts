@@ -153,9 +153,13 @@ describe('CompanyService', () => {
       const meta = { total: 1, currentPage: 2, perPage: 5, lastPage: 1 };
       repository.findAll.mockResolvedValue({ data: [mockCompany], meta });
 
-      const result = await service.findAll({ page: 2, perPage: 5 }, { search: '123' });
+      const result = await service.findAll({ page: 2, perPage: 5 }, { search: '123' }, 'company-1');
 
-      expect(repository.findAll).toHaveBeenCalledWith({ page: 2, perPage: 5 }, { search: '123' });
+      expect(repository.findAll).toHaveBeenCalledWith(
+        { page: 2, perPage: 5 },
+        { search: '123' },
+        'company-1',
+      );
       expect(result).toEqual({ data: [mockCompanyOutput], meta });
     });
 

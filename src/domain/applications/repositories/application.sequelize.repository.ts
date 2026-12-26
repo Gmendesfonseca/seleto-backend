@@ -17,6 +17,12 @@ import { PersonExperience } from 'src/domain/persons/person-experience.model';
 import { PersonFormation } from 'src/domain/persons/person-formation.model';
 import { CandidateVacancyMatch } from 'src/domain/matching';
 
+const ownedVacancy = (companyId: string) => ({
+  model: Vacancy,
+  where: { company_id: companyId },
+  required: true,
+});
+
 @Injectable()
 export class ApplicationSequelizeRepository implements ApplicationRepository {
   private readonly logger = new Logger(ApplicationSequelizeRepository.name);
@@ -89,15 +95,14 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
             },
           ],
         },
-        {
-          model: Vacancy,
-          attributes: ['id', 'title', 'status'],
-          include: [
-            {
-              model: CandidateVacancyMatch,
-            },
-          ],
-        },
+        filters?.companyId
+          ? {
+              ...ownedVacancy(filters.companyId),
+              attributes: ['id', 'title', 'status'],
+              include: [{ model: CandidateVacancyMatch }],
+            }
+          : // An applicant must not receive the scores of the other candidates.
+            { model: Vacancy, attributes: ['id', 'title', 'status'] },
       ],
     });
   }
@@ -113,7 +118,7 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
         },
         {
           model: Vacancy,
-          attributes: ['id', 'title', 'status'],
+          attributes: ['id', 'title', 'status', 'company_id'],
         },
       ],
     });
@@ -244,6 +249,11 @@ export class ApplicationSequelizeRepository implements ApplicationRepository {
       }
     }
 
-    return this.model.count({ where });
+    return this.model.count({
+      where,
+      ...(filters?.companyId && {
+        include: [{ ...ownedVacancy(filters.companyId), attributes: [] }],
+      }),
+    });
   }
 }

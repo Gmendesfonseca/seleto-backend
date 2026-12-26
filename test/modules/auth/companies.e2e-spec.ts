@@ -96,7 +96,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should return companies list when authenticated', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesListResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -110,7 +110,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should handle pagination and search parameters when authenticated', async () => {
       // Arrange
       mockCompanyService.findAll.mockResolvedValue(mockCompaniesListResponse);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -121,7 +121,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
       // Assert
       expect(response.status).toBe(200);
       const query = { page: '2', limit: '5', search: 'tech' };
-      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query);
+      expect(mockCompanyService.findAll).toHaveBeenCalledWith(query, query, testUser.companyId);
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -158,7 +158,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should return company when authenticated', async () => {
       // Arrange
       mockCompanyService.findById.mockResolvedValue(mockCompany);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(`/companies/${companyId}`, testUser);
@@ -194,7 +194,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should return company vacancies when authenticated', async () => {
       // Arrange
       mockCompanyService.findVacancies.mockResolvedValue(mockCompanyVacancies);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -216,7 +216,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should handle query parameters when authenticated', async () => {
       // Arrange
       mockCompanyService.findVacancies.mockResolvedValue(mockCompanyVacancies);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -254,7 +254,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
       // Act
       const { response } = await authHelper.authenticatedGet(
         `/companies/${companyId}/users`,
-        authHelper.createTestUser(),
+        authHelper.createCompanyUser(companyId),
       );
 
       // Assert
@@ -265,7 +265,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
       // Act
       const { response } = await authHelper.authenticatedGet(
         `/companies/${companyId}/users?type=ADMIN&status=ACTIVE&page=1&limit=5`,
-        authHelper.createTestUser(),
+        authHelper.createCompanyUser(companyId),
       );
 
       // Assert
@@ -290,7 +290,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should return company statistics when authenticated', async () => {
       // Arrange
       mockCompanyService.statistics.mockResolvedValue(mockCompanyStatistics);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -322,7 +322,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
 
     it('should return company addresses when authenticated', async () => {
       // Arrange
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(
@@ -358,19 +358,16 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should create company when authenticated', async () => {
       // Arrange
       mockCompanyService.create.mockResolvedValue(mockCompany);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
+      const body = { ...createCompanyDto, userId: testUser.id };
 
       // Act
-      const { response } = await authHelper.authenticatedPost(
-        '/companies',
-        createCompanyDto,
-        testUser,
-      );
+      const { response } = await authHelper.authenticatedPost('/companies', body, testUser);
 
       // Assert
       expect(response.status).toBe(201);
       expect(response.body).toEqual(mockCompany);
-      expect(mockCompanyService.create).toHaveBeenCalledWith(createCompanyDto);
+      expect(mockCompanyService.create).toHaveBeenCalledWith(body);
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -407,7 +404,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should update company when authenticated', async () => {
       // Arrange
       mockCompanyService.update.mockResolvedValue({ ...mockCompany, ...updateCompanyDto });
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -451,7 +448,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should delete company when authenticated', async () => {
       // Arrange
       mockCompanyService.delete.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedDelete(
@@ -489,7 +486,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should set company active status when authenticated', async () => {
       // Arrange
       mockCompanyService.setActiveStatus.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedPut(
@@ -522,7 +519,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
       // Act
       const { response } = await authHelper.authenticatedGet(
         `/companies/check/exists/${companyName}`,
-        authHelper.createTestUser(),
+        authHelper.createCompanyUser(),
       );
 
       // Assert
@@ -545,7 +542,7 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should handle service errors gracefully for authenticated requests', async () => {
       // Arrange
       mockCompanyService.findAll.mockRejectedValue(new Error('Database connection error'));
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
       const { response } = await authHelper.authenticatedGet('/companies', testUser);
@@ -559,8 +556,8 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
       // Arrange
       const notFoundError = new NotFoundException('Company not found');
       mockCompanyService.findById.mockRejectedValue(notFoundError);
-      const testUser = authHelper.createTestUser();
       const companyId = faker.string.uuid();
+      const testUser = authHelper.createCompanyUser(companyId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(`/companies/${companyId}`, testUser);
@@ -574,8 +571,8 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should pass a non-UUID company ID through to the service', async () => {
       // Arrange
       mockCompanyService.findById.mockResolvedValue(mockCompany);
-      const testUser = authHelper.createTestUser();
       const invalidId = 'invalid-uuid';
+      const testUser = authHelper.createCompanyUser(invalidId);
 
       // Act
       const { response } = await authHelper.authenticatedGet(`/companies/${invalidId}`, testUser);
@@ -588,14 +585,15 @@ describe('Companies Controller (e2e) - Authorized Routes', () => {
     it('should pass the creation body through without field validation', async () => {
       // Arrange
       mockCompanyService.create.mockResolvedValue(mockCompany);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createCompanyUser();
 
       // Act
-      const { response } = await authHelper.authenticatedPost('/companies', {}, testUser);
+      const body = { userId: testUser.id };
+      const { response } = await authHelper.authenticatedPost('/companies', body, testUser);
 
       // Assert
       expect(response.status).toBe(201);
-      expect(mockCompanyService.create).toHaveBeenCalledWith({});
+      expect(mockCompanyService.create).toHaveBeenCalledWith({ userId: testUser.id });
     });
   });
 });

@@ -12,12 +12,15 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import { StepService } from './interfaces/step.service.interface';
 import { CreateStepDto, UpdateStepDto, StepQueryDto } from './dto/step.dto';
 import { Request } from 'express';
+import { CompanyAccountGuard } from 'src/shared/guards/company-account.guard';
 
 @Controller('steps')
+@UseGuards(CompanyAccountGuard)
 export class StepController {
   private readonly logger = new Logger(StepController.name);
 
@@ -25,15 +28,15 @@ export class StepController {
 
   @Get()
   @ApiPagination()
-  async index(@Query() filters: StepQueryDto, @RequestedPage() page: Page) {
+  async index(@Query() filters: StepQueryDto, @RequestedPage() page: Page, @Req() req: Request) {
     this.logger.debug('Index: Called', { filters });
-    return this.service.findAll(filters, page);
+    return this.service.findAll({ ...filters, companyId: req.auth!.companyId! }, page);
   }
 
   @Get(':id')
-  async show(@Param('id') id: string) {
+  async show(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Show: Called', { id });
-    return this.service.findOne(id);
+    return this.service.findOne(id, req.auth!.companyId!);
   }
 
   @Post()
@@ -43,21 +46,21 @@ export class StepController {
   }
 
   @Put(':id')
-  async update(@Param('id') id: string, @Body() updateStepDto: UpdateStepDto) {
+  async update(@Param('id') id: string, @Body() updateStepDto: UpdateStepDto, @Req() req: Request) {
     this.logger.debug('Update: Called', { id, updateStepDto });
-    return this.service.update(id, updateStepDto);
+    return this.service.update(id, req.auth!.companyId!, updateStepDto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @Req() req: Request) {
     this.logger.debug('Remove: Called', { id });
-    await this.service.remove(id);
+    await this.service.remove(id, req.auth!.companyId!);
   }
 
   @Get('template/:templateId')
-  async findByTemplate(@Param('templateId') templateId: string) {
+  async findByTemplate(@Param('templateId') templateId: string, @Req() req: Request) {
     this.logger.debug('FindByTemplate: Called', { templateId });
-    return this.service.findByTemplate(templateId);
+    return this.service.findByTemplate(templateId, req.auth!.companyId!);
   }
 }

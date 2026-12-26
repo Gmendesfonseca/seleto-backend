@@ -82,9 +82,8 @@ export class VacancySequelizeRepository implements VacancyRepository {
             },
           ],
         },
-        {
-          model: Application,
-        },
+        // Applications and scores belong to the company, so only its own list carries them.
+        ...(filters?.companyId ? [{ model: Application }, { model: CandidateVacancyMatch }] : []),
         {
           model: VacancyBenefit,
         },
@@ -93,9 +92,6 @@ export class VacancySequelizeRepository implements VacancyRepository {
         },
         {
           model: VacancyResponsibility,
-        },
-        {
-          model: CandidateVacancyMatch,
         },
         {
           model: VacancyStep,
@@ -116,7 +112,7 @@ export class VacancySequelizeRepository implements VacancyRepository {
     return vacancy?.company_id ?? null;
   }
 
-  async findOne(id: string): Promise<Vacancy | null> {
+  async findOne(id: string, options?: { publicView: boolean }): Promise<Vacancy | null> {
     this.logger.debug('VacancySequelizeRepository.findOne: Called');
     return this.model.findOne({
       where: { id },
@@ -132,10 +128,9 @@ export class VacancySequelizeRepository implements VacancyRepository {
             },
           ],
         },
-        {
-          model: Application,
-          attributes: ['id'],
-        },
+        ...(options?.publicView
+          ? []
+          : [{ model: Application, attributes: ['id'] }, { model: CandidateVacancyMatch }]),
         {
           model: VacancyBenefit,
           attributes: ['benefit'],
@@ -157,9 +152,6 @@ export class VacancySequelizeRepository implements VacancyRepository {
               attributes: ['name', 'description'],
             },
           ],
-        },
-        {
-          model: CandidateVacancyMatch,
         },
       ],
     });

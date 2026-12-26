@@ -82,7 +82,7 @@ describe('Users Controller - PUT /users/:id/email (e2e)', () => {
     it('should work when authenticated as well', async () => {
       // Arrange
       mockUsersService.changeEmail.mockResolvedValue(undefined);
-      const testUser = authHelper.createTestUser();
+      const testUser = authHelper.createTestUser({ id: userId });
 
       // Act
       const { response } = await authHelper.authenticatedPut(

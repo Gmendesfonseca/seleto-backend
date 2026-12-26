@@ -6,6 +6,7 @@ export abstract class ProcessTemplatesRepository {
     offset?: number;
     search?: string;
     isDefault?: boolean;
+    companyId?: string;
   }): Promise<{
     templates: VacancyTemplate[];
     total: number;

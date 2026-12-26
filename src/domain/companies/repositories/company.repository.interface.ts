@@ -7,6 +7,7 @@ export abstract class CompanyRepository {
   abstract findAll(
     pagination: PaginationParams,
     search?: SearchParams,
+    ownerId?: string,
   ): Promise<PaginatedList<Company>>;
   abstract create(
     company: Omit<Company, 'id' | 'createdAt' | 'updatedAt'>,
