@@ -50,7 +50,8 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe());
+    // Whitelisting, as the application does.
+    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
     await app.init();
 
     authHelper = new AuthHelper(app);
@@ -80,7 +81,8 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       // Assert
       expect(response.status).toBe(200);
       expect(response.body).toEqual(mockUpdateResponse);
-      expect(mockUsersService.update).toHaveBeenCalledWith(userId, validUpdateUserData);
+      const { username, email } = validUpdateUserData;
+      expect(mockUsersService.update).toHaveBeenCalledWith(userId, { username, email });
     });
 
     it('should return 401 when not authenticated', async () => {
@@ -166,7 +168,7 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       expect(mockUsersService.update).not.toHaveBeenCalled();
     });
 
-    it('should validate status enum values when provided', async () => {
+    it('should not let status through to the service', async () => {
       // Arrange
       const invalidStatusData = {
         ...validUpdateUserData,
@@ -182,8 +184,9 @@ describe('Users Controller - PUT /users/:id (e2e)', () => {
       );
 
       // Assert
-      expect(response.status).toBe(400);
-      expect(mockUsersService.update).not.toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      const [, forwarded] = mockUsersService.update.mock.calls[0];
+      expect(Object.keys(forwarded).sort()).toEqual(['email', 'username']);
     });
 
     it('should accept partial updates', async () => {
