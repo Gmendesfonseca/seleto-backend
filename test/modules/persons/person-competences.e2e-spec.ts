@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { faker } from '@faker-js/faker';
 import { AuthHelper, expectUnauthorizedResponse } from '../../helpers/auth-helper';
 import { authGuardProvider } from '../../helpers/auth-guard.provider';
+import { MatchingService } from '../../../src/domain/matching/matching.service';
 import { PersonController } from '../../../src/domain/persons/person.controller';
 import { PersonServiceInterface } from '../../../src/domain/persons/interfaces/person.service.interface';
 
@@ -17,7 +18,11 @@ describe('Person competences - /persons/:id/competences (e2e)', () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: 'test-secret', signOptions: { expiresIn: '1h' } })],
       controllers: [PersonController],
-      providers: [authGuardProvider, { provide: PersonServiceInterface, useValue: service }],
+      providers: [
+        authGuardProvider,
+        { provide: PersonServiceInterface, useValue: service },
+        { provide: MatchingService, useValue: {} },
+      ],
     }).compile();
 
     app = moduleFixture.createNestApplication();

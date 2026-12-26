@@ -40,6 +40,9 @@ export class PersonSequelizeRepository implements PersonRepository {
     if (filters?.cpf) {
       where.cpf = { [Op.like]: `${filters.cpf}%` };
     }
+    if (filters?.ids) {
+      where.id = filters.ids;
+    }
 
     return this.model.findAll({ where });
   }
@@ -58,6 +61,7 @@ export class PersonSequelizeRepository implements PersonRepository {
       include: [
         {
           model: User,
+          attributes: { exclude: ['password'] },
           include: [
             {
               model: Phone,

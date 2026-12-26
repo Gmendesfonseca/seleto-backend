@@ -1,4 +1,4 @@
-import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, Inject, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { MatchingServiceInterface } from './interfaces/matching.service.interface';
 import { CandidateVacancyMatchRepository } from './interfaces/candidate-vacancy-match.repository.interface';
@@ -6,6 +6,8 @@ import {
   CandidateVacancyMatch,
   RankedCandidateMatch,
 } from './interfaces/candidate-vacancy-match.interface';
+import { assertOwner } from 'src/shared/utils/ownership';
+import { VacancyStatus } from '../vacancies/vacancy.model';
 import { Person } from '../persons/person.model';
 import { Vacancy } from '../vacancies/vacancy.model';
 import { PersonCompetence } from '../persons/person-competence.model';
@@ -132,6 +134,66 @@ export class MatchingService implements MatchingServiceInterface {
       return vacancy?.company_id ?? null;
     };
     await assertVacancyBelongsTo({ findCompanyId }, vacancyId, companyId);
+  }
+
+  async hasApplicationFrom(personId: string, companyId: string): Promise<boolean> {
+    const count = await this.applicationModel.count({
+      where: { applicantId: personId },
+      include: [this.ownedVacancy(companyId)],
+    });
+    return count > 0;
+  }
+
+  async applicantIdsOf(companyId: string): Promise<string[]> {
+    const applications = await this.applicationModel.findAll({
+      attributes: ['applicantId'],
+      include: [this.ownedVacancy(companyId)],
+      raw: true,
+    });
+    return [...new Set(applications.map((application) => application.applicantId))];
+  }
+
+  private ownedVacancy(companyId: string) {
+    return {
+      model: this.vacancyModel,
+      attributes: [],
+      where: { company_id: companyId },
+      required: true,
+    };
+  }
+
+  // The person scores themself only where they could see the vacancy; a company only its applicants.
+  async assertCanCalculate(
+    personId: string,
+    vacancyId: string,
+    caller: { profileId?: string; companyId: string | null },
+  ): Promise<void> {
+    if (caller.profileId !== personId) {
+      await this.assertVacancyOwnedBy(vacancyId, caller.companyId);
+      if (!(await this.hasApplicationFrom(personId, caller.companyId!))) {
+        throw new ForbiddenException('This person has not applied to your vacancies');
+      }
+      return;
+    }
+    const vacancy = await this.vacancyModel.findByPk(vacancyId, { attributes: ['id', 'status'] });
+    if (vacancy?.status === VacancyStatus.PUBLISHED) return;
+    const applied = await this.applicationModel.count({
+      where: { applicantId: personId, vacancyId },
+    });
+    if (!applied) {
+      throw new NotFoundException('Vacancy not found');
+    }
+  }
+
+  async assertMatchAccessible(
+    matchId: string,
+    caller: { profileId?: string; companyId: string | null },
+  ): Promise<void> {
+    const match = await this.repository.findOne(matchId);
+    if (match && caller.profileId === match.personId) return;
+    const vacancy =
+      match && (await this.vacancyModel.findByPk(match.vacancyId, { attributes: ['company_id'] }));
+    assertOwner(vacancy?.company_id, caller.companyId, 'Match');
   }
 
   async calculateMatch(personId: string, vacancyId: string): Promise<CandidateVacancyMatch> {

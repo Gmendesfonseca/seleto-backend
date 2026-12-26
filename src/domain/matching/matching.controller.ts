@@ -26,17 +26,23 @@ export class MatchingController {
     @Req() req: Request,
   ): Promise<CandidateVacancyMatch> {
     this.logger.debug('MatchingController.calculateMatch: Called');
-    if (req.auth?.profileId !== personId) {
-      await this.matchingService.assertVacancyOwnedBy(vacancyId, req.auth?.companyId ?? null);
-    }
+    await this.matchingService.assertCanCalculate(personId, vacancyId, {
+      profileId: req.auth?.profileId,
+      companyId: req.auth?.companyId ?? null,
+    });
     return this.matchingService.calculateMatch(personId, vacancyId);
   }
 
   @Post('recalculate/:matchId')
   async recalculateMatch(
     @Param('matchId', ParseUUIDPipe) matchId: string,
+    @Req() req: Request,
   ): Promise<CandidateVacancyMatch> {
     this.logger.debug('MatchingController.recalculateMatch: Called');
+    await this.matchingService.assertMatchAccessible(matchId, {
+      profileId: req.auth?.profileId,
+      companyId: req.auth?.companyId ?? null,
+    });
     return this.matchingService.recalculateMatch(matchId);
   }
 
