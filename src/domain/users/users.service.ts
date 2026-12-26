@@ -87,6 +87,8 @@ export class UsersService implements UsersServiceInterface {
   async updatePassword(id: string, password: string, transaction?: Transaction): Promise<void> {
     this.logger.debug('UserService.updatePassword: Called');
     await this.repository.update(id, { password }, transaction);
+    // Whoever knew the old password may have asked for a change of address.
+    await this.secretService.revokeSecrets(id, 'EMAIL', transaction);
     await this.sessions.revokeAll(id, transaction);
   }
 
@@ -115,7 +117,15 @@ export class UsersService implements UsersServiceInterface {
       throw new ForbiddenException('Invalid password');
     }
     const secret = this.secretService.generateSecret();
-    await this.secretService.createEmailChange({ secret, userId: user.id, email });
+    const stored = await this.secretService.createEmailChange({
+      secret,
+      userId: user.id,
+      email,
+      passwordHash: user.password,
+    });
+    if (!stored) {
+      throw new ForbiddenException('Invalid password');
+    }
     // The new address is not looked up and no email is awaited, so neither the answer nor its
     // timing tells whether another account has that address.
     void this.send(email, 'Confirm your new email address', './change-email', {

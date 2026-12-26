@@ -288,6 +288,32 @@ describe('change of email address (real database)', () => {
     expect(results.map((result) => result.status)).toEqual([204, 401]);
   });
 
+  const reset = (secretKey: string) =>
+    http().patch('/auth/reset-password').send({ secretKey, newPassword: 'another-password' });
+
+  it('cancels an open change when the password is reset', async () => {
+    const user = await account('cancel');
+    const key = await requested(user, 'cancel.new@example.com');
+
+    await reset(await forgot(user.email)).expect(200);
+
+    await confirm(key).expect(401);
+    expect(await emailOf(user)).toBe(user.email);
+  });
+
+  it('refuses a change whose password was checked before a reset', async () => {
+    const user = await account('stale');
+    const resetKey = await forgot(user.email);
+
+    const [resetAnswer, asked] = await queued(user, [
+      reset(resetKey),
+      ask(user, 'stale.new@example.com'),
+    ]);
+
+    expect([resetAnswer.status, asked.status]).toEqual([200, 403]);
+    expect(await rows(`SELECT id FROM secrets WHERE user_id = '${user.id}'`)).toEqual([]);
+  });
+
   it('does not take a change key as an activation secret', async () => {
     const user = await account('activation');
     const key = await requested(user, 'activation.new@example.com');

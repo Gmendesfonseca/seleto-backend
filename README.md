@@ -128,7 +128,7 @@ Logout ends one session; a password reset, a confirmed change of email address a
 
 Password reset keys last 1 hour, email secrets 24 hours; each works once and is stored hashed.
 
-A new email address takes effect only once confirmed from that address. `POST /users/:id/email` (the account owner, with the current password) mails a link there and a notice to the old address; a newer request cancels the older key. `PATCH /auth/confirm-email` needs only the key and answers 409 when another account has the address by then. Until it succeeds, sign-in uses the old address. It also ends every session and cancels the open password reset keys. The request never says whether an address is taken. A password reset does not cancel a pending change.
+A new email address takes effect only once confirmed from that address. `POST /users/:id/email` (the account owner, with the current password) mails a link there and a notice to the old address; a newer request or a password reset cancels the older key. `PATCH /auth/confirm-email` needs only the key and answers 409 when another account has the address by then. Until it succeeds, sign-in uses the old address. It also ends every session and cancels the open password reset keys. The request never says whether an address is taken. A password reset does not cancel a pending change.
 
 ## Pagination
 

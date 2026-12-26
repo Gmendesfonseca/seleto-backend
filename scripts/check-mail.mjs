@@ -57,7 +57,7 @@ const config = { get: (key) => ({ FRONTEND_URL })[key] };
 const secrets = {
   generateSecret: () => 'secret-123',
   createSecret: async () => {},
-  createEmailChange: async () => {},
+  createEmailChange: async () => true,
   revokeSecrets: async () => {},
   consumeEmailChange: async () => ({
     userId: 'u1',

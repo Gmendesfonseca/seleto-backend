@@ -68,7 +68,7 @@ describe('UsersService', () => {
             createSecret: jest.fn(),
             validateSecret: jest.fn(),
             consumeSecret: jest.fn(),
-            createEmailChange: jest.fn(),
+            createEmailChange: jest.fn().mockResolvedValue(true),
             consumeEmailChange: jest.fn(),
             revokeSecrets: jest.fn(),
           },
@@ -173,6 +173,7 @@ describe('UsersService', () => {
         { password: 'new-hash' },
         undefined,
       );
+      expect(secretService.revokeSecrets).toHaveBeenCalledWith(mockUser.id, 'EMAIL', undefined);
     });
   });
 
@@ -214,7 +215,8 @@ describe('UsersService', () => {
     });
 
     it('stores the address with the key and mails the link only to it', async () => {
-      repository.findOne.mockResolvedValue(await account());
+      const user = await account();
+      repository.findOne.mockResolvedValue(user);
 
       await service.requestEmailChange(request);
 
@@ -223,6 +225,7 @@ describe('UsersService', () => {
         secret: 'generated-secret',
         userId: mockUser.id,
         email: 'new@example.com',
+        passwordHash: user.password,
       });
       expect(mailerService.sendMail.mock.calls).toEqual([
         [
@@ -249,6 +252,14 @@ describe('UsersService', () => {
       mailerService.sendMail.mockRejectedValue(new Error('SMTP down'));
 
       await expect(service.requestEmailChange(request)).resolves.toBeUndefined();
+    });
+
+    it('mails nothing when the password changed meanwhile', async () => {
+      repository.findOne.mockResolvedValue(await account());
+      secretService.createEmailChange.mockResolvedValueOnce(false);
+
+      await expect(service.requestEmailChange(request)).rejects.toThrow(ForbiddenException);
+      expect(mailerService.sendMail).not.toHaveBeenCalled();
     });
 
     it.each([['a wrong password'], ['an unknown user']])(

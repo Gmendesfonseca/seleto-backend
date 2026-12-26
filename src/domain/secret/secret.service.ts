@@ -61,11 +61,17 @@ export class SecretService implements SecretServiceInterface {
     return (await this.spend(found, transaction)) ? found.userId : null;
   }
 
-  public async createEmailChange({ secret, userId, email }: CreateEmailChangeInput): Promise<void> {
+  public async createEmailChange({
+    secret,
+    userId,
+    email,
+    passwordHash,
+  }: CreateEmailChangeInput): Promise<boolean> {
     this.logger.debug('SecretService.createEmailChange: Called');
     // The lock makes two requests take turns, so only the later key survives.
-    await this.secretModel.sequelize!.transaction(async (transaction) => {
-      await this.lockOwner(userId, transaction);
+    return this.secretModel.sequelize!.transaction(async (transaction) => {
+      const owner = await this.lockOwner(userId, transaction);
+      if (owner?.password !== passwordHash) return false;
       await this.secretModel.destroy({
         where: { userId, type: 'EMAIL', email: { [Op.ne]: null } },
         force: true,
@@ -81,6 +87,7 @@ export class SecretService implements SecretServiceInterface {
         } as Secret,
         { transaction },
       );
+      return true;
     });
   }
 
@@ -107,7 +114,7 @@ export class SecretService implements SecretServiceInterface {
   public async revokeSecrets(
     userId: string,
     type: SecretType,
-    transaction: Transaction,
+    transaction?: Transaction,
   ): Promise<void> {
     this.logger.debug('SecretService.revokeSecrets: Called');
     await this.secretModel.destroy({ where: { userId, type }, force: true, transaction });
@@ -115,7 +122,7 @@ export class SecretService implements SecretServiceInterface {
 
   private lockOwner(userId: string, transaction: Transaction): Promise<User | null> {
     return User.findByPk(userId, {
-      attributes: ['id', 'email'],
+      attributes: ['id', 'email', 'password'],
       transaction,
       lock: transaction.LOCK.UPDATE,
     });

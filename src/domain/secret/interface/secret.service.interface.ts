@@ -18,6 +18,8 @@ export interface CreateEmailChangeInput {
   secret: string;
   userId: string;
   email: string;
+  /** The hash the current password was checked against. */
+  passwordHash: string;
 }
 
 export interface EmailChange {
@@ -35,12 +37,19 @@ export abstract class SecretServiceInterface {
     input: ValidateSecretInput,
     transaction?: Transaction,
   ): Promise<string | null>;
-  /** Stores the new address with its key and cancels the account's earlier change. */
-  abstract createEmailChange(input: CreateEmailChangeInput): Promise<void>;
+  /**
+   * Stores the new address with its key and cancels the account's earlier change. Returns false
+   * when the password changed after it was checked.
+   */
+  abstract createEmailChange(input: CreateEmailChangeInput): Promise<boolean>;
   /** Uses the key up and locks its account; null when it is unknown, expired or used. */
   abstract consumeEmailChange(
     secret: string,
     transaction: Transaction,
   ): Promise<EmailChange | null>;
-  abstract revokeSecrets(userId: string, type: SecretType, transaction: Transaction): Promise<void>;
+  abstract revokeSecrets(
+    userId: string,
+    type: SecretType,
+    transaction?: Transaction,
+  ): Promise<void>;
 }
